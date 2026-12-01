@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>METANOIA // Tactical Web Telemetry & JARVIS HUD</title>
+    <meta name="theme-color" content="#030914">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Orbitron for JARVIS HUD headers, JetBrains Mono for telemetry data, Inter for crisp body text -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp tactical icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        hud: ['Orbitron', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        hud: {
+                            bg: '#02060d',
+                            panel: 'rgba(6, 18, 34, 0.78)',
+                            cyan: '#00f0ff',
+                            blue: '#0077ff',
+                            amber: '#ffb700',
+                            crimson: '#ff2a55',
+                            emerald: '#00ff9d',
+                        }
+                    },
+                    animation: {
+                        'spin-slow': 'spin 24s linear infinite',
+                        'spin-reverse-slow': 'spin 18s linear infinite reverse',
+                        'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+                        'scanline': 'scanline 8s linear infinite',
+                    },
+                    keyframes: {
+                        pulseGlow: {
+                            '0%, 100%': { opacity: 0.85, boxShadow: '0 0 15px rgba(0, 240, 255, 0.4)' },
+                            '50%': { opacity: 1, boxShadow: '0 0 28px rgba(0, 240, 255, 0.8)' },
+                        },
+                        scanline: {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(100vh)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --cyan: #00f0ff;
+            --blue: #0077ff;
+            --amber: #ffb700;
+            --crimson: #ff2a55;
+            --bg-dark: #02060d;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #e0f7ff;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(circle at 50% 0%, rgba(0, 119, 255, 0.14) 0%, transparent 60%),
+                radial-gradient(circle at 85% 85%, rgba(0, 240, 255, 0.08) 0%, transparent 50%),
+                linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+        }
+
+        /* Holographic Glass Panel with Tactical Corner Brackets */
+        .hud-panel {
+            background: rgba(5, 16, 30, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(0, 240, 255, 0.04);
+            position: relative;
+        }
+
+        .hud-panel::before,
+        .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-color: #00f0ff;
+            border-style: solid;
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+
+        .hud-panel::before {
+            top: -1px;
+            left: -1px;
+            border-width: 2px 0 0 2px;
+        }
+
+        .hud-panel::after {
+            bottom: -1px;
+            right: -1px;
+            border-width: 0 2px 2px 0;
+        }
+
+        .hud-panel:hover {
+            border-color: rgba(0, 240, 255, 0.45);
+            box-shadow: 0 8px 36px rgba(0, 240, 255, 0.12), inset 0 0 24px rgba(0, 240, 255, 0.07);
+        }
+
+        /* Glowing Text Utilities */
+        .text-glow-cyan {
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.65);
+        }
+        .text-glow-amber {
+            text-shadow: 0 0 10px rgba(255, 183, 0, 0.65);
+        }
+        .text-glow-crimson {
+            text-shadow: 0 0 10px rgba(255, 42, 85, 0.7);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #02060d;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 240, 255, 0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 240, 255, 0.6);
+        }
+
+        /* Arc Reactor Ring Animation */
+        .arc-core {
+            background: radial-gradient(circle, rgba(0,240,255,0.95) 0%, rgba(0,119,255,0.6) 45%, rgba(0,240,255,0) 72%);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.75), inset 0 0 12px #ffffff;
+        }
+
+        /* Subtle Scanline Overlay */
+        .scanline-overlay {
+            background: linear-gradient(to bottom, transparent 50%, rgba(0, 240, 255, 0.018) 51%, transparent 52%);
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Typing cursor animation for AI Modal */
+        .hud-cursor::after {
+            content: '▋';
+            color: #00f0ff;
+            animation: blink 0.9s infinite;
+            margin-left: 2px;
+        }
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+    <!-- Subtle CRT/HUD Scanline Layer -->
+    <div class="fixed inset-0 scanline-overlay z-40 pointer-events-none"></div>
+
+    <!-- TOP JARVIS TELEMETRY HEADER -->
+    <header class="sticky top-0 z-30 border-b border-cyan-500/25 bg-[#02060d]/90 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Arc Reactor Emblem -->
+            <div class="flex items-center gap-3.5">
+                <div class="relative w-11 h-11 flex items-center justify-center shrink-0">
+                    <!-- Outer Rotating Telemetry Ring -->
+                    <svg class="w-11 h-11 animate-spin-slow text-cyan-400" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="18 8 6 8" opacity="0.8"/>
+                        <circle cx="50" cy="50" r="35" fill="none" stroke="#0077ff" stroke-width="2.5" stroke-dasharray="28 14"/>
+                    </svg>
+                    <!-- Inner Counter-Rotating Ring -->
+                    <svg class="w-7 h-7 absolute animate-spin-reverse-slow text-cyan-300" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="40 20"/>
+                    </svg>
+                    <!-- Glowing Core -->
+                    <div class="w-3 h-3 rounded-full arc-core absolute"></div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-hud text-xl sm:text-2xl font-extrabold tracking-widest text-cyan-400 text-glow-cyan">
+                            METANOIA
+                        </h1>
+                        <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono uppercase tracking-widest bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 rounded">
+                            MARK VII HUD
+                        </span>
+                    </div>
+                    <p class="text-[11px] font-mono text-cyan-200/60 tracking-wider uppercase">
+                        Autonomous Web Infrastructure &amp; LocalStorage DB
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Controls: LocalStorage DB Vault, Online/Offline Telemetry, Add Site -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- LocalStorage DB Telemetry Badge (Opens Storage Vault Modal) -->
+                <button onclick="openDbVaultModal()" id="dbVaultBadge" title="Inspect & Manage Browser LocalStorage Database"
+                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-blue-400/45 bg-blue-950/40 hover:bg-blue-900/50 hover:border-cyan-400/70 font-mono text-xs transition-all text-left">
+                    <i class="fa-solid fa-database text-cyan-400 text-sm"></i>
+                    <div class="flex flex-col leading-tight">
+                        <span class="font-bold text-cyan-300 tracking-wider">LOCALSTORAGE DB</span>
+                        <span id="dbBadgeMeta" class="text-[10px] text-cyan-400/80">0 NODES // 0.0 KB</span>
+                    </div>
+                </button>
+
+                <!-- Real-time Network & PWA Cache Status Indicator -->
+                <div id="networkStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-400/40 bg-cyan-950/40 font-mono text-xs transition-all">
+                    <span id="networkPulseDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+                    <span id="networkStaticDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 -ml-4.5"></span>
+                    <div class="flex flex-col leading-tight">
+                        <span id="networkStatusText" class="font-bold text-cyan-300 tracking-wider">NETWORK: ONLINE</span>
+                        <span id="pwaCacheText" class="text-[10px] text-cyan-400/70">PWA UI CACHE: ACTIVE</span>
+                    </div>
+                </div>
+
+                <!-- Simulate Offline / Test Cache Mode Toggle -->
+                <button onclick="toggleSimulatedOffline()" id="simOfflineBtn" title="Test PWA Offline UI & Cached Telemetry Mode"
+                    class="px-2.5 py-2 rounded-lg border border-cyan-500/30 bg-slate-900/70 hover:bg-cyan-950/60 hover:border-cyan-400/60 text-cyan-300 font-mono text-xs transition-all flex items-center gap-1.5">
+                    <i class="fa-solid fa-wifi"></i>
+                    <span class="hidden md:inline">SIMULATE OFFLINE</span>
+                </button>
+
+                <!-- Refresh All Nodes Button -->
+                <button onclick="pingAllWebsites()" id="pingAllBtn"
+                    class="px-3 py-2 rounded-lg border border-cyan-500/40 bg-cyan-950/50 hover:bg-cyan-500/20 text-cyan-300 font-mono text-xs font-semibold tracking-wider transition-all flex items-center gap-1.5">
+                    <i id="pingAllIcon" class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline">SCAN ALL</span>
+                </button>
+
+                <!-- Deploy / Add Website Button -->
+                <button onclick="openAddModal()"
+                    class="px-3.5 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-hud font-bold text-xs tracking-wider shadow-[0_0_18px_rgba(0,240,255,0.45)] transition-all flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>ADD NODE</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- OFFLINE / CACHED TELEMETRY BANNER (Visible when offline or simulated offline) -->
+    <div id="offlineBanner" class="hidden bg-amber-500/15 border-b border-amber-400/40 px-4 py-2 text-center font-mono text-xs text-amber-300">
+        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>
+        <span>OFFLINE TELEMETRY PROTOCOL ENGAGED: Serving cached PWA shell and persistent Browser LocalStorage records.</span>
+    </div>
+
+    <!-- MAIN TACTICAL HUD WORKSPACE -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- TOP HUD SUMMARY TELEMETRY GRID -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Card 1: Total Nodes Monitored -->
+            <div class="hud-panel rounded-xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-widest text-cyan-300/70">NODES MONITORED</p>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <span id="statTotalNodes" class="font-hud text-3xl font-bold text-cyan-300 text-glow-cyan">0</span>
+                        <span id="statOnlineNodes" class="font-mono text-xs text-emerald-400">0 ONLINE</span>
+                    </div>
+                    <p class="text-[11px] font-mono text-slate-400 mt-1">Active Endpoints Tracked</p>
+                </div>
+                <div class="w-12 h-12 rounded-full border border-cyan-400/30 bg-cyan-500/10 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-server text-lg"></i>
+                </div>
+            </div>
+
+            <!-- Card 2: Operational Uptime & Latency -->
+            <div class="hud-panel rounded-xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-widest text-cyan-300/70">FLEET UPTIME</p>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <span id="statAvgUptime" class="font-hud text-3xl font-bold text-emerald-400">99.9%</span>
+                        <span id="statAvgLatency" class="font-mono text-xs text-cyan-300">0ms AVG</span>
+                    </div>
+                    <p class="text-[11px] font-mono text-slate-400 mt-1">Global Edge Response</p>
+                </div>
+                <div class="w-12 h-12 rounded-full border border-emerald-400/30 bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                    <i class="fa-solid fa-heart-pulse text-lg"></i>
+                </div>
+            </div>
+
+            <!-- Card 3: SSL Security Alerts -->
+            <div class="hud-panel rounded-xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-widest text-cyan-300/70">SSL SHIELD ALERTS</p>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <span id="statSslAlerts" class="font-hud text-3xl font-bold text-amber-400 text-glow-amber">0</span>
+                        <span id="statSslSub" class="font-mono text-xs text-amber-300/90">EXPIRING &lt;30D</span>
+                    </div>
+                    <p class="text-[11px] font-mono text-slate-400 mt-1">TLS 1.3 Certificate Watch</p>
+                </div>
+                <div class="w-12 h-12 rounded-full border border-amber-400/30 bg-amber-500/10 flex items-center justify-center text-amber-400">
+                    <i class="fa-solid fa-shield-halved text-lg"></i>
+                </div>
+            </div>
+
+            <!-- Card 4: Aggregate 24H Traffic -->
+            <div class="hud-panel rounded-xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-widest text-cyan-300/70">24H FLEET TRAFFIC</p>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <span id="statTotalTraffic" class="font-hud text-3xl font-bold text-cyan-300 text-glow-cyan">0</span>
+                        <span class="font-mono text-xs text-blue-400">REQ/24H</span>
+                    </div>
+                    <p id="statTotalBandwidth" class="text-[11px] font-mono text-slate-400 mt-1">0 GB Bandwidth</p>
+                </div>
+                <div class="w-12 h-12 rounded-full border border-blue-400/30 bg-blue-500/10 flex items-center justify-center text-blue-400">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- FILTER & TELEMETRY CONTROL BAR -->
+        <section class="hud-panel rounded-xl p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <!-- Filter Pills -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="setFilter('ALL')" data-filter="ALL" class="filter-btn active px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 transition-all">
+                    ALL NODES
+                </button>
+                <button onclick="setFilter('ONLINE')" data-filter="ONLINE" class="filter-btn px-3 py-1.5 rounded-lg font-mono text-xs text-slate-400 hover:text-cyan-300 border border-transparent hover:border-cyan-500/30 transition-all">
+                    ONLINE
+                </button>
+                <button onclick="setFilter('ISSUES')" data-filter="ISSUES" class="filter-btn px-3 py-1.5 rounded-lg font-mono text-xs text-slate-400 hover:text-crimson-300 border border-transparent hover:border-rose-500/30 transition-all">
+                    DEGRADED / DOWN
+                </button>
+                <button onclick="setFilter('SSL_WARN')" data-filter="SSL_WARN" class="filter-btn px-3 py-1.5 rounded-lg font-mono text-xs text-slate-400 hover:text-amber-300 border border-transparent hover:border-amber-500/30 transition-all">
+                    SSL EXPIRING
+                </button>
+            </div>
+
+            <!-- Search Input & Last Sync Timestamp -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex-1 sm:w-64">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400/60 text-xs"></i>
+                    <input type="text" id="searchInput" oninput="renderWebsites()" placeholder="Filter domain, tag, or IP..."
+                        class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#030b17] border border-cyan-500/30 focus:border-cyan-400 focus:outline-none font-mono text-xs text-cyan-100 placeholder-cyan-500/40">
+                </div>
+                <div class="text-[11px] font-mono text-cyan-400/70 hidden lg:block">
+                    LAST SWEEP: <span id="lastSweepTime" class="text-cyan-200">--:--:--</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- MONITORED WEBSITES TACTICAL LIST -->
+        <section id="websitesContainer" class="space-y-4">
+            <!-- Dynamically populated by JS -->
+        </section>
+
+    </main>
+
+    <!-- FLOATING AI CHAT ORB (BOTTOM-RIGHT) -->
+    <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+        <!-- Quick Tactical Prompt Bar (Toggles when clicking the orb) -->
+        <div id="aiQuickBar" class="hidden hud-panel rounded-2xl p-4 w-[calc(100vw-3rem)] max-w-sm shadow-[0_0_40px_rgba(0,240,255,0.25)] border-cyan-400/50 transition-all">
+            <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-cyan-500/20">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                    <span class="font-hud text-xs font-bold tracking-wider text-cyan-300">METANOIA AI // CORE</span>
+                </div>
+                <button onclick="toggleAiQuickBar()" class="text-cyan-400/70 hover:text-cyan-200 text-xs p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <p class="text-[11px] font-mono text-cyan-200/80 mb-3">
+                Direct neural link established. Query live node health, SSL expirations, or traffic anomalies:
+            </p>
+
+            <!-- Quick Preset Chips -->
+            <div class="flex flex-wrap gap-1.5 mb-3">
+                <button onclick="askMetanoiaAI('Run a full tactical diagnostic on all monitored websites, highlighting any downed nodes or expiring SSL certificates.')"
+                    class="text-[10px] font-mono px-2 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 transition">
+                    Full System Diagnostic
+                </button>
+                <button onclick="askMetanoiaAI('Which websites have SSL certificates expiring soon and what actions should I take?')"
+                    class="text-[10px] font-mono px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 transition">
+                    Audit SSL Certificates
+                </button>
+                <button onclick="askMetanoiaAI('Analyze the 24-hour traffic and bandwidth trends across all active domains.')"
+                    class="text-[10px] font-mono px-2 py-1 rounded bg-blue-500/15 hover:bg-blue-500/30 border border-blue-400/30 text-blue-200 transition">
+                    Traffic & Bandwidth Report
+                </button>
+            </div>
+
+            <!-- Custom Prompt Form -->
+            <form onsubmit="handleAiPromptSubmit(event)" class="flex gap-2">
+                <input type="text" id="aiPromptInput" placeholder="Ask METANOIA AI..." required
+                    class="flex-1 px-3 py-2 rounded-lg bg-[#020813] border border-cyan-500/40 focus:border-cyan-300 focus:outline-none font-mono text-xs text-cyan-100 placeholder-cyan-500/40">
+                <button type="submit" class="px-3.5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-hud font-bold text-xs transition shadow-[0_0_12px_rgba(0,240,255,0.5)]">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- Floating Arc-Reactor AI Chat Bubble -->
+        <button onclick="toggleAiQuickBar()" aria-label="Open METANOIA AI Assistant"
+            class="group relative w-16 h-16 rounded-full bg-[#041122] border-2 border-cyan-400/80 shadow-[0_0_25px_rgba(0,240,255,0.55)] hover:shadow-[0_0_38px_rgba(0,240,255,0.9)] flex items-center justify-center transition-all duration-300 hover:scale-105">
+            <!-- Spinning Outer HUD Ring -->
+            <svg class="w-14 h-14 absolute animate-spin-slow text-cyan-400/80" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="16 10 4 10"/>
+            </svg>
+            <!-- Inner Core Icon -->
+            <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center text-slate-950 shadow-inner">
+                <i class="fa-solid fa-robot text-base"></i>
+            </div>
+            <!-- Tooltip Label on Desktop -->
+            <span class="hidden md:block absolute right-20 px-3 py-1 rounded-md bg-[#041122]/95 border border-cyan-400/40 font-hud text-[11px] tracking-widest text-cyan-300 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                ASK METANOIA AI
+            </span>
+        </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: JARVIS AI RESPONSE HOLOGRAPHIC DIALOG                        -->
+    <!-- ===================================================================== -->
+    <div id="aiResponseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="hud-panel rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col border-cyan-400/60 shadow-[0_0_50px_rgba(0,240,255,0.28)] overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-cyan-500/25 bg-cyan-950/30 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="relative w-8 h-8 flex items-center justify-center">
+                        <span class="w-8 h-8 rounded-full border border-cyan-400 animate-ping absolute opacity-30"></span>
+                        <div class="w-6 h-6 rounded-full arc-core flex items-center justify-center">
+                            <i class="fa-solid fa-microchip text-[11px] text-slate-950"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <h2 class="font-hud text-sm sm:text-base font-bold tracking-widest text-cyan-300 text-glow-cyan">
+                            METANOIA // NEURAL DIAGNOSTIC
+                        </h2>
+                        <p id="aiModalQuerySub" class="font-mono text-[11px] text-cyan-400/75 truncate max-w-xs sm:max-w-md">
+                            QUERY: SYSTEM TELEMETRY ANALYSIS
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <!-- Voice Synthesis (TTS) Toggle -->
+                    <button onclick="speakAiResponse()" id="ttsBtn" title="Read Aloud via JARVIS Voice Synthesis"
+                        class="px-2.5 py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/50 hover:bg-cyan-500/20 text-cyan-300 font-mono text-xs flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-volume-high"></i>
+                        <span class="hidden sm:inline">VOICE</span>
+                    </button>
+                    <button onclick="closeAiModal()" class="w-8 h-8 rounded-lg border border-cyan-500/30 hover:border-rose-400/60 hover:text-rose-300 text-cyan-300 flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body: AI Output Stream -->
+            <div class="p-5 overflow-y-auto flex-1 space-y-4 font-sans text-sm leading-relaxed text-cyan-50">
+                <!-- Loading Indicator -->
+                <div id="aiLoadingState" class="hidden py-10 flex flex-col items-center justify-center gap-3">
+                    <div class="relative w-14 h-14 flex items-center justify-center">
+                        <svg class="w-14 h-14 animate-spin text-cyan-400" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="60 30"/>
+                        </svg>
+                        <div class="w-4 h-4 rounded-full arc-core absolute"></div>
+                    </div>
+                    <p class="font-mono text-xs text-cyan-300 tracking-widest animate-pulse">
+                        ANALYZING FLEET TELEMETRY & SSL VECTORS...
+                    </p>
+                </div>
+
+                <!-- Rendered AI Output -->
+                <div id="aiResponseContent" class="space-y-3 whitespace-pre-wrap font-mono text-xs sm:text-sm text-cyan-100/95 leading-relaxed"></div>
+            </div>
+
+            <!-- Modal Footer: Follow-up input -->
+            <div class="p-3.5 border-t border-cyan-500/25 bg-[#020813]/90">
+                <form onsubmit="handleModalFollowUp(event)" class="flex gap-2">
+                    <input type="text" id="aiFollowUpInput" placeholder="Enter follow-up command or question..." required
+                        class="flex-1 px-3 py-2 rounded-lg bg-[#051122] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none font-mono text-xs text-cyan-100 placeholder-cyan-500/40">
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-hud font-bold text-xs tracking-wider transition">
+                        TRANSMIT
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: ADD / EDIT WEBSITE NODE                                      -->
+    <!-- ===================================================================== -->
+    <div id="nodeFormModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="hud-panel rounded-2xl w-full max-w-lg border-cyan-400/50 overflow-hidden">
+            <div class="px-5 py-4 border-b border-cyan-500/25 bg-cyan-950/30 flex items-center justify-between">
+                <h2 id="nodeFormTitle" class="font-hud text-sm sm:text-base font-bold tracking-widest text-cyan-300">
+                    DEPLOY NEW TELEMETRY NODE
+                </h2>
+                <button onclick="closeNodeFormModal()" class="text-cyan-400 hover:text-rose-400 p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="nodeForm" onsubmit="saveWebsiteNode(event)" class="p-5 space-y-4 font-mono text-xs">
+                <input type="hidden" id="editNodeId">
+
+                <div>
+                    <label class="block text-cyan-300/80 uppercase mb-1">Node Designation (Site Name) *</label>
+                    <input type="text" id="nodeName" required placeholder="e.g. Stark Industries Mainframe"
+                        class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                </div>
+
+                <div>
+                    <label class="block text-cyan-300/80 uppercase mb-1">Endpoint URL *</label>
+                    <input type="url" id="nodeUrl" required placeholder="https://example.com"
+                        class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Environment / Sector</label>
+                        <select id="nodeCategory" class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                            <option value="PRODUCTION">PRODUCTION</option>
+                            <option value="API GATEWAY">API GATEWAY</option>
+                            <option value="EDGE CDN">EDGE CDN</option>
+                            <option value="STAGING">STAGING</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">SSL Expiry Date *</label>
+                        <input type="date" id="nodeSslExpiry" required
+                            class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">SSL Issuer</label>
+                        <input type="text" id="nodeSslIssuer" placeholder="Let's Encrypt R3" value="Let's Encrypt Authority X3"
+                            class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                    </div>
+
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Baseline 24H Visits</label>
+                        <input type="number" id="nodeBaselineVisits" min="0" step="100" value="18500"
+                            class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Check Interval (Sec)</label>
+                        <select id="nodeCheckInterval" class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                            <option value="30">30 SECONDS</option>
+                            <option value="60" selected>60 SECONDS</option>
+                            <option value="300">5 MINUTES</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Initial Status Override</label>
+                        <select id="nodeStatusOverride" class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                            <option value="AUTO">AUTO LIVE PING</option>
+                            <option value="ONLINE">ONLINE (200 OK)</option>
+                            <option value="DEGRADED">DEGRADED (HIGH LATENCY)</option>
+                            <option value="OFFLINE">OFFLINE (503 DOWN)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-cyan-500/20">
+                    <button type="button" onclick="closeNodeFormModal()"
+                        class="px-4 py-2 rounded-lg border border-cyan-500/30 text-cyan-300 hover:bg-cyan-950/50 transition">
+                        ABORT
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-hud font-bold tracking-wider shadow-[0_0_15px_rgba(0,240,255,0.4)] transition">
+                        INITIALIZE NODE
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: DEEP TELEMETRY INSPECTOR MODAL                               -->
+    <!-- ===================================================================== -->
+    <div id="deepTelemetryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="hud-panel rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col border-cyan-400/50 overflow-hidden">
+            <div class="px-5 py-4 border-b border-cyan-500/25 bg-cyan-950/30 flex items-center justify-between">
+                <div>
+                    <h2 id="deepModalTitle" class="font-hud text-base font-bold tracking-widest text-cyan-300">
+                        DEEP PACKET & SERVER TELEMETRY
+                    </h2>
+                    <p id="deepModalUrl" class="font-mono text-xs text-cyan-400/75"></p>
+                </div>
+                <button onclick="closeDeepModal()" class="text-cyan-400 hover:text-rose-400 p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="deepModalBody" class="p-5 overflow-y-auto space-y-5 font-mono text-xs">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: BROWSER LOCALSTORAGE VAULT & DB INSPECTOR                    -->
+    <!-- ===================================================================== -->
+    <div id="dbVaultModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="hud-panel rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col border-cyan-400/60 shadow-[0_0_50px_rgba(0,240,255,0.28)] overflow-hidden">
+            <!-- Header -->
+            <div class="px-5 py-4 border-b border-cyan-500/25 bg-cyan-950/35 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg border border-cyan-400/40 bg-cyan-500/15 flex items-center justify-center text-cyan-300">
+                        <i class="fa-solid fa-database"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-hud text-sm sm:text-base font-bold tracking-widest text-cyan-300 text-glow-cyan">
+                            LOCALSTORAGE VAULT // DB ENGINE
+                        </h2>
+                        <p class="font-mono text-[11px] text-cyan-400/75">
+                            PRIMARY CLIENT-SIDE PERSISTENT DATA STORE
+                        </p>
+                    </div>
+                </div>
+                <button onclick="closeDbVaultModal()" class="w-8 h-8 rounded-lg border border-cyan-500/30 hover:border-rose-400/60 hover:text-rose-300 text-cyan-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-5 overflow-y-auto flex-1 space-y-5 font-mono text-xs">
+                <!-- Storage Footprint Metrics -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">STORAGE FOOTPRINT</div>
+                        <div id="vaultBytesUsed" class="text-base font-bold text-cyan-300 mt-1">0.00 KB</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">STORED NODES</div>
+                        <div id="vaultNodeCount" class="text-base font-bold text-emerald-300 mt-1">0</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">TELEMETRY LOGS</div>
+                        <div id="vaultLogCount" class="text-base font-bold text-blue-300 mt-1">0</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">LAST DB WRITE</div>
+                        <div id="vaultLastWrite" class="text-xs font-bold text-cyan-200 mt-1.5">--:--:--</div>
+                    </div>
+                </div>
+
+                <!-- Structured LocalStorage Keys Breakdown -->
+                <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-cyan-300 font-bold tracking-wider">ACTIVE LOCALSTORAGE NAMESPACES</span>
+                        <span class="text-[10px] text-emerald-400">SYNCED TO WINDOW.LOCALSTORAGE</span>
+                    </div>
+                    <div id="vaultKeysBreakdown" class="space-y-2 text-[11px]">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Database Management Actions (Export, Import, Seed, Reset) -->
+                <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-3">
+                    <div class="text-cyan-300 font-bold tracking-wider">DATABASE BACKUP &amp; RECOVERY CONTROLS</div>
+                    <div class="flex flex-wrap gap-2.5">
+                        <button onclick="exportLocalStorageDB()"
+                            class="px-3.5 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-semibold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-download"></i>
+                            <span>EXPORT .JSON BACKUP</span>
+                        </button>
+
+                        <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/50 text-blue-200 font-semibold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-upload"></i>
+                            <span>IMPORT .JSON BACKUP</span>
+                            <input type="file" id="dbImportInput" accept=".json,application/json" onchange="importLocalStorageDB(event)" class="hidden">
+                        </label>
+
+                        <button onclick="requestDbAction('SEED')"
+                            class="px-3.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 font-semibold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-seedling"></i>
+                            <span>RESTORE DEMO NODES</span>
+                        </button>
+
+                        <button onclick="requestDbAction('PURGE')"
+                            class="px-3.5 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/45 text-rose-300 font-semibold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-trash"></i>
+                            <span>PURGE DB</span>
+                        </button>
+                    </div>
+
+                    <!-- Inline Tactical Confirmation Strip (No window.confirm used) -->
+                    <div id="dbConfirmBox" class="hidden p-3 rounded-lg bg-rose-950/50 border border-rose-500/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <span id="dbConfirmMessage" class="text-rose-200 text-xs"></span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="cancelDbAction()" class="px-3 py-1 rounded border border-slate-500/50 text-slate-300 hover:bg-slate-800">
+                                CANCEL
+                            </button>
+                            <button onclick="executeDbAction()" class="px-3 py-1 rounded bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold">
+                                CONFIRM EXECUTE
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Inline Status Feedback Banner -->
+                    <div id="dbActionFeedback" class="hidden p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs"></div>
+                </div>
+
+                <!-- Recent Telemetry Event Logs stored in localStorage -->
+                <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-cyan-300 font-bold tracking-wider">PERSISTENT TELEMETRY AUDIT LOG (LOCALSTORAGE)</span>
+                        <span class="text-[10px] text-slate-400">LAST 25 EVENTS</span>
+                    </div>
+                    <div id="vaultEventLogs" class="max-h-40 overflow-y-auto space-y-1.5 text-[11px] text-slate-300 pr-1">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC, PWA SERVICE WORKER & GEMINI AI INTEGRATION         -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * 1. PWA MANIFEST & SERVICE WORKER REGISTRATION (CACHES UI SHELL) 3
+         */
+        (function initPwaAndServiceWorker() {
+            const manifest = {
+                name: 'METANOIA // Tactical Web Telemetry HUD',
+                short_name: 'METANOIA',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#02060d',
+                theme_color: '#00f0ff',
+                description: 'JARVIS-style autonomous website uptime, SSL, and traffic monitor with LocalStorage DB.',
+                icons: [
+                    {
+                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2302060d'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%2300f0ff' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%2300f0ff'/%3E%3C/svg%3E",
+                        sizes: '192x192',
+                        type: 'image/svg+xml'
+                    }
+                ]
+            };
+
+            try {
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = manifestUrl;
+                document.head.appendChild(link);
+            } catch (e) {
+                console.warn('Manifest injection skipped:', e);
+            }
+
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+                    const CACHE_NAME = 'metanoia-hud-shell-v1';
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+                        );
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            caches.match(event.request).then((cached) => {
+                                const networkFetch = fetch(event.request).then((response) => {
+                                    if (response && response.status === 200) {
+                                        const copy = response.clone();
+                                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                                    }
+                                    return response;
+                                }).catch(() => cached);
+                                return cached || networkFetch;
+                            })
+                        );
+                    });
+                `;
+                try {
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).then(() => {
+                        const cacheEl = document.getElementById('pwaCacheText');
+                        if (cacheEl) cacheEl.textContent = 'PWA UI CACHE: READY';
+                    }).catch(() => {
+                        const cacheEl = document.getElementById('pwaCacheText');
+                        if (cacheEl) cacheEl.textContent = 'PWA LOCAL CACHE: ACTIVE';
+                    });
+                } catch (e) {
+                    // Fallback gracefully in sandboxed iframes
+                }
+            }
+        })();
+
+        /**
+         * 2. BROWSER LOCALSTORAGE DATABASE ENGINE & INITIAL SEED DATA
+         */
+        function daysFromNowISO(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        const MetanoiaDB = {
+            KEYS: {
+                SITES: 'metanoia_db_sites_v1',
+                LOGS: 'metanoia_db_logs_v1',
+                AI_HISTORY: 'metanoia_db_ai_history_v1',
+                META: 'metanoia_db_meta_v1'
+            },
+
+            getDefaultSeedNodes() {
+                return [
+                    {
+                        id: 'node-stark-core',
+                        name: 'STARK CORE MAINFRAME',
+                        url: 'https://www.google.com',
+                        category: 'PRODUCTION',
+                        checkInterval: 60,
+                        status: 'ONLINE',
+                        httpCode: 200,
+                        latency: 34,
+                        uptime: 99.99,
+                        sslExpiry: daysFromNowISO(142),
+                        sslIssuer: 'Google Trust Services WE1',
+                        visitors24h: 184200,
+                        requests24h: 1105200,
+                        bandwidthGb: 82.9,
+                        ttfb: 21,
+                        dnsTime: 8,
+                        serverIp: '142.250.190.46',
+                        trafficHistory: [62, 68, 71, 79, 85, 92, 88, 94, 90, 96, 93, 98]
+                    },
+                    {
+                        id: 'node-arc-telemetry',
+                        name: 'ARC TELEMETRY API GATEWAY',
+                        url: 'https://api.github.com',
+                        category: 'API GATEWAY',
+                        checkInterval: 30,
+                        status: 'ONLINE',
+                        httpCode: 200,
+                        latency: 58,
+                        uptime: 99.94,
+                        sslExpiry: daysFromNowISO(14),
+                        sslIssuer: 'DigiCert High Assurance EV Root CA',
+                        visitors24h: 64900,
+                        requests24h: 389400,
+                        bandwidthGb: 29.2,
+                        ttfb: 38,
+                        dnsTime: 12,
+                        serverIp: '140.82.112.6',
+                        trafficHistory: [40, 44, 52, 49, 61, 58, 65, 70, 66, 72, 75, 73]
+                    },
+                    {
+                        id: 'node-jarvis-cdn',
+                        name: 'JARVIS NEURAL EDGE CDN',
+                        url: 'https://httpstat.us/503',
+                        category: 'EDGE CDN',
+                        checkInterval: 60,
+                        status: 'DEGRADED',
+                        httpCode: 200,
+                        latency: 485,
+                        uptime: 98.72,
+                        sslExpiry: daysFromNowISO(22),
+                        sslIssuer: "Let's Encrypt R3",
+                        visitors24h: 41300,
+                        requests24h: 247800,
+                        bandwidthGb: 18.6,
+                        ttfb: 310,
+                        dnsTime: 28,
+                        serverIp: '104.21.48.192',
+                        trafficHistory: [55, 51, 48, 39, 34, 42, 31, 29, 36, 33, 38, 35]
+                    },
+                    {
+                        id: 'node-defense-sat',
+                        name: 'ORBITAL DEFENSE UPLINK',
+                        url: 'https://nonexistent-orbital-node.invalid',
+                        category: 'STAGING',
+                        checkInterval: 60,
+                        status: 'OFFLINE',
+                        httpCode: 503,
+                        latency: 0,
+                        uptime: 94.15,
+                        sslExpiry: daysFromNowISO(-4),
+                        sslIssuer: 'ZeroSSL RSA Domain Secure Site CA',
+                        visitors24h: 9400,
+                        requests24h: 56400,
+                        bandwidthGb: 4.2,
+                        ttfb: 0,
+                        dnsTime: 0,
+                        serverIp: '172.67.188.91',
+                        trafficHistory: [24, 22, 19, 18, 12, 5, 0, 0, 0, 0, 0, 0]
+                    }
+                ];
+            },
+
+            readJSON(key, fallback) {
+                try {
+                    const raw = window.localStorage.getItem(key);
+                    return raw ? JSON.parse(raw) : fallback;
+                } catch (e) {
+                    console.warn('LocalStorage read error:', e);
+                    return fallback;
+                }
+            },
+
+            writeJSON(key, value) {
+                try {
+                    window.localStorage.setItem(key, JSON.stringify(value));
+                    window.localStorage.setItem(this.KEYS.META, JSON.stringify({
+                        lastWrite: new Date().toISOString(),
+                        engine: 'Browser LocalStorage v1'
+                    }));
+                } catch (e) {
+                    console.warn('LocalStorage write error:', e);
+                }
+            },
+
+            loadSites() {
+                const existing = this.readJSON(this.KEYS.SITES, null);
+                if (Array.isArray(existing)) {
+                    return existing;
+                }
+                const seeded = this.getDefaultSeedNodes();
+                this.writeJSON(this.KEYS.SITES, seeded);
+                this.appendLog('INITIALIZED BROWSER LOCALSTORAGE WITH DEFAULT NODES');
+                return seeded;
+            },
+
+            saveSites(nodes, logReason = '') {
+                this.writeJSON(this.KEYS.SITES, nodes);
+                if (logReason) this.appendLog(logReason);
+            },
+
+            appendLog(message) {
+                const logs = this.readJSON(this.KEYS.LOGS, []);
+                logs.unshift({
+                    time: new Date().toLocaleTimeString(),
+                    msg: message
+                });
+                this.writeJSON(this.KEYS.LOGS, logs.slice(0, 50));
+            },
+
+            getLogs() {
+                return this.readJSON(this.KEYS.LOGS, []);
+            },
+
+            saveAiTurn(query, response) {
+                const history = this.readJSON(this.KEYS.AI_HISTORY, []);
+                history.unshift({
+                    timestamp: new Date().toISOString(),
+                    query,
+                    response
+                });
+                this.writeJSON(this.KEYS.AI_HISTORY, history.slice(0, 20));
+                this.appendLog(`AI DIAGNOSTIC LOGGED: "${query.slice(0, 42)}..."`);
+            },
+
+            getStorageStats() {
+                let totalBytes = 0;
+                const breakdown = [];
+                Object.entries(this.KEYS).forEach(([label, storageKey]) => {
+                    const raw = window.localStorage.getItem(storageKey) || '';
+                    const bytes = new Blob([storageKey + raw]).size;
+                    totalBytes += bytes;
+                    breakdown.push({ label, storageKey, bytes });
+                });
+                const meta = this.readJSON(this.KEYS.META, { lastWrite: null });
+                return {
+                    totalBytes,
+                    totalKB: (totalBytes / 1024).toFixed(2),
+                    breakdown,
+                    lastWrite: meta.lastWrite
+                };
+            }
+        };
+
+        let monitoredNodes = MetanoiaDB.loadSites();
+        let currentFilter = 'ALL';
+        let simulatedOffline = false;
+        let lastAiSpeechText = '';
+        let pendingDbAction = null;
+
+        function saveNodes(logReason = '') {
+            MetanoiaDB.saveSites(monitoredNodes, logReason);
+            updateDbBadgeTelemetry();
+        }
+
+        function updateDbBadgeTelemetry() {
+            const stats = MetanoiaDB.getStorageStats();
+            const badgeMeta = document.getElementById('dbBadgeMeta');
+            if (badgeMeta) {
+                badgeMeta.textContent = `${monitoredNodes.length} NODES // ${stats.totalKB} KB`;
+            }
+        }
+
+        function openDbVaultModal() {
+            const stats = MetanoiaDB.getStorageStats();
+            const logs = MetanoiaDB.getLogs();
+
+            document.getElementById('vaultBytesUsed').textContent = `${stats.totalKB} KB`;
+            document.getElementById('vaultNodeCount').textContent = monitoredNodes.length;
+            document.getElementById('vaultLogCount').textContent = logs.length;
+            document.getElementById('vaultLastWrite').textContent = stats.lastWrite
+                ? new Date(stats.lastWrite).toLocaleTimeString()
+                : '--:--:--';
+
+            document.getElementById('vaultKeysBreakdown').innerHTML = stats.breakdown.map(item => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-cyan-950/25 border border-cyan-500/20">
+                    <div>
+                        <span class="text-cyan-200 font-semibold">${escapeHtml(item.label)}</span>
+                        <span class="text-slate-400 ml-2">(${escapeHtml(item.storageKey)})</span>
+                    </div>
+                    <span class="text-cyan-300 font-bold">${(item.bytes / 1024).toFixed(2)} KB</span>
+                </div>
+            `).join('');
+
+            document.getElementById('vaultEventLogs').innerHTML = logs.length
+                ? logs.slice(0, 25).map(entry => `
+                    <div class="flex items-start gap-2 border-b border-cyan-500/10 pb-1">
+                        <span class="text-cyan-400 shrink-0">[${escapeHtml(entry.time)}]</span>
+                        <span class="text-slate-200">${escapeHtml(entry.msg)}</span>
+                    </div>
+                `).join('')
+                : '<div class="text-slate-500">No telemetry events recorded yet.</div>';
+
+            cancelDbAction();
+            document.getElementById('dbActionFeedback').classList.add('hidden');
+
+            const modal = document.getElementById('dbVaultModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDbVaultModal() {
+            const modal = document.getElementById('dbVaultModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showDbFeedback(msg) {
+            const fb = document.getElementById('dbActionFeedback');
+            fb.textContent = msg;
+            fb.classList.remove('hidden');
+        }
+
+        function requestDbAction(actionType) {
+            pendingDbAction = actionType;
+            const box = document.getElementById('dbConfirmBox');
+            const msgEl = document.getElementById('dbConfirmMessage');
+            msgEl.textContent = actionType === 'PURGE'
+                ? 'WARNING: Purge all monitored websites and logs from Browser LocalStorage?'
+                : 'CONFIRM: Restore default demo nodes into Browser LocalStorage?';
+            box.classList.remove('hidden');
+        }
+
+        function cancelDbAction() {
+            pendingDbAction = null;
+            const box = document.getElementById('dbConfirmBox');
+            if (box) box.classList.add('hidden');
+        }
+
+        function executeDbAction() {
+            if (!pendingDbAction) return;
+            const action = pendingDbAction;
+            cancelDbAction();
+
+            if (action === 'PURGE') {
+                monitoredNodes = [];
+                window.localStorage.removeItem(MetanoiaDB.KEYS.LOGS);
+                window.localStorage.removeItem(MetanoiaDB.KEYS.AI_HISTORY);
+                saveNodes('PURGED BROWSER LOCALSTORAGE DATABASE');
+                renderDashboard();
+                openDbVaultModal();
+                showDbFeedback('Browser LocalStorage purged successfully.');
+            } else if (action === 'SEED') {
+                monitoredNodes = MetanoiaDB.getDefaultSeedNodes();
+                saveNodes('RESTORED DEFAULT DEMO NODES TO LOCALSTORAGE');
+                renderDashboard();
+                openDbVaultModal();
+                showDbFeedback('Default telemetry nodes restored to LocalStorage.');
+            }
+        }
+
+        function exportLocalStorageDB() {
+            const payload = {
+                app: 'METANOIA',
+                exportedAt: new Date().toISOString(),
+                sites: monitoredNodes,
+                logs: MetanoiaDB.getLogs()
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `metanoia-localstorage-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            MetanoiaDB.appendLog('EXPORTED LOCALSTORAGE JSON BACKUP');
+            showDbFeedback('Backup exported to JSON file.');
+        }
+
+        function importLocalStorageDB(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const importedSites = Array.isArray(parsed) ? parsed : parsed.sites;
+                    if (!Array.isArray(importedSites)) throw new Error('Invalid JSON structure');
+                    monitoredNodes = importedSites;
+                    saveNodes(`IMPORTED ${importedSites.length} NODES FROM JSON BACKUP`);
+                    renderDashboard();
+                    openDbVaultModal();
+                    showDbFeedback(`Successfully restored ${importedSites.length} nodes into LocalStorage.`);
+                } catch (err) {
+                    showDbFeedback('Import failed: Invalid METANOIA JSON backup file.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * 3. NETWORK ONLINE / OFFLINE MONITOR
+         */
+        function isEffectivelyOffline() {
+            return simulatedOffline || !navigator.onLine;
+        }
+
+        function updateNetworkUI() {
+            const offline = isEffectivelyOffline();
+            const badge = document.getElementById('networkStatusBadge');
+            const pulseDot = document.getElementById('networkPulseDot');
+            const staticDot = document.getElementById('networkStaticDot');
+            const statusText = document.getElementById('networkStatusText');
+            const banner = document.getElementById('offlineBanner');
+            const simBtn = document.getElementById('simOfflineBtn');
+
+            if (offline) {
+                badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg border border-amber-400/50 bg-amber-950/50 font-mono text-xs transition-all';
+                pulseDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
+                staticDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 -ml-4.5';
+                statusText.textContent = simulatedOffline ? 'NETWORK: SIM-OFFLINE' : 'NETWORK: OFFLINE';
+                statusText.className = 'font-bold text-amber-300 tracking-wider';
+                banner.classList.remove('hidden');
+            } else {
+                badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-400/40 bg-cyan-950/40 font-mono text-xs transition-all';
+                pulseDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
+                staticDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 -ml-4.5';
+                statusText.textContent = 'NETWORK: ONLINE';
+                statusText.className = 'font-bold text-cyan-300 tracking-wider';
+                banner.classList.add('hidden');
+            }
+
+            if (simBtn) {
+                simBtn.innerHTML = simulatedOffline
+                    ? '<i class="fa-solid fa-plug-circle-xmark text-amber-400"></i><span class="hidden md:inline text-amber-300">EXIT OFFLINE SIM</span>'
+                    : '<i class="fa-solid fa-wifi"></i><span class="hidden md:inline">SIMULATE OFFLINE</span>';
+            }
+        }
+
+        function toggleSimulatedOffline() {
+            simulatedOffline = !simulatedOffline;
+            updateNetworkUI();
+            MetanoiaDB.appendLog(simulatedOffline ? 'ENGAGED SIMULATED OFFLINE MODE' : 'RESTORED LIVE NETWORK MODE');
+            if (!simulatedOffline) {
+                pingAllWebsites();
+            }
+        }
+
+        window.addEventListener('online', () => {
+            updateNetworkUI();
+            MetanoiaDB.appendLog('BROWSER NETWORK UPLINK RESTORED');
+            pingAllWebsites();
+        });
+
+        window.addEventListener('offline', () => {
+            updateNetworkUI();
+            MetanoiaDB.appendLog('BROWSER NETWORK UPLINK LOST // SERVING CACHE');
+        });
+
+        /**
+         * 4. SSL & TRAFFIC HELPER UTILITIES
+         */
+        function getDaysUntilSslExpiry(dateStr) {
+            if (!dateStr) return 90;
+            const target = new Date(dateStr + 'T23:59:59');
+            const now = new Date();
+            return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+        }
+
+        function formatCompactNumber(num) {
+            if (num >= 1_000_000) return (num / 1_000_000).toFixed(2) + 'M';
+            if (num >= 1_000) return (num / 1_000).toFixed(1) + 'K';
+            return String(num);
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function generateSparklineSVG(dataPoints, status) {
+            const pts = Array.isArray(dataPoints) && dataPoints.length > 1 ? dataPoints : [45, 52, 49, 60, 58, 64, 70];
+            const max = Math.max(...pts, 100);
+            const min = 0;
+            const width = 140;
+            const height = 36;
+            const stepX = width / (pts.length - 1);
+
+            const coords = pts.map((val, idx) => {
+                const x = (idx * stepX).toFixed(1);
+                const y = (height - ((val - min) / (max - min || 1)) * (height - 6) - 3).toFixed(1);
+                return `${x},${y}`;
+            });
+
+            const strokeColor = status === 'OFFLINE' ? '#ff2a55' : (status === 'DEGRADED' ? '#ffb700' : '#00f0ff');
+            const fillId = `grad-${Math.random().toString(36).slice(2, 8)}`;
+
+            return `
+                <svg viewBox="0 0 ${width} ${height}" class="w-full h-9 overflow-visible">
+                    <defs>
+                        <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.35"/>
+                            <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.0"/>
+                        </linearGradient>
+                    </defs>
+                    <polygon points="0,${height} ${coords.join(' ')} ${width},${height}" fill="url(#${fillId})"/>
+                    <polyline fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(' ')}"/>
+                </svg>
+            `;
+        }
+
+        /**
+         * 5. LIVE TELEMETRY PROBE & TRAFFIC SIMULATION
+         */
+        async function probeSingleWebsite(node) {
+            if (isEffectivelyOffline()) return node;
+
+            if (node.manualOverride && node.manualOverride !== 'AUTO') {
+                node.status = node.manualOverride;
+                node.latency = node.status === 'OFFLINE' ? 0 : (node.status === 'DEGRADED' ? 490 + Math.floor(Math.random() * 140) : 32 + Math.floor(Math.random() * 40));
+                node.httpCode = node.status === 'OFFLINE' ? 503 : 200;
+                return node;
+            }
+
+            if (node.url.includes('.invalid') || node.url.includes('/503')) {
+                node.status = node.url.includes('/503') ? 'DEGRADED' : 'OFFLINE';
+                node.httpCode = 503;
+                node.latency = node.status === 'DEGRADED' ? 512 : 0;
+                return node;
+            }
+
+            const start = performance.now();
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+            try {
+                await fetch(node.url, { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
+                clearTimeout(timeoutId);
+                const elapsed = Math.max(14, Math.round(performance.now() - start));
+                node.latency = elapsed;
+                node.httpCode = 200;
+                node.status = elapsed > 650 ? 'DEGRADED' : 'ONLINE';
+                node.ttfb = Math.max(8, Math.round(elapsed * 0.62));
+                node.dnsTime = Math.max(3, Math.round(elapsed * 0.18));
+
+                const deltaVisitors = Math.floor(Math.random() * 45) + 5;
+                node.visitors24h = (node.visitors24h || 12000) + deltaVisitors;
+                node.requests24h = (node.requests24h || 72000) + deltaVisitors * 6;
+                node.bandwidthGb = Number(((node.requests24h * 0.000075)).toFixed(1));
+                const nextPoint = Math.min(100, Math.max(15, Math.round(50 + (Math.random() * 40 - 15))));
+                node.trafficHistory = [...(node.trafficHistory || [50, 55, 60]).slice(-11), nextPoint];
+            } catch (err) {
+                clearTimeout(timeoutId);
+                node.status = 'OFFLINE';
+                node.httpCode = 504;
+                node.latency = 0;
+                node.ttfb = 0;
+                node.trafficHistory = [...(node.trafficHistory || [40, 30, 10]).slice(-11), 0];
+            }
+            return node;
+        }
+
+        async function pingAllWebsites() {
+            const icon = document.getElementById('pingAllIcon');
+            if (icon) icon.classList.add('fa-spin');
+
+            if (!isEffectivelyOffline()) {
+                await Promise.all(monitoredNodes.map(node => probeSingleWebsite(node)));
+                saveNodes('FLEET TELEMETRY SWEEP COMPLETED');
+            }
+
+            updateTimestamp();
+            renderDashboard();
+            if (icon) setTimeout(() => icon.classList.remove('fa-spin'), 400);
+        }
+
+        function updateTimestamp() {
+            const el = document.getElementById('lastSweepTime');
+            if (el) el.textContent = new Date().toLocaleTimeString();
+        }
+
+        /**
+         * 6. DASHBOARD METRICS & WEBSITE LIST RENDERING
+         */
+        function setFilter(filterKey) {
+            currentFilter = filterKey;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-filter') === filterKey;
+                btn.className = isActive
+                    ? 'filter-btn active px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 transition-all'
+                    : 'filter-btn px-3 py-1.5 rounded-lg font-mono text-xs text-slate-400 hover:text-cyan-300 border border-transparent hover:border-cyan-500/30 transition-all';
+            });
+            renderWebsites();
+        }
+
+        function renderDashboard() {
+            updateDbBadgeTelemetry();
+
+            const total = monitoredNodes.length;
+            const onlineCount = monitoredNodes.filter(n => n.status === 'ONLINE').length;
+            const activeLatencies = monitoredNodes.filter(n => n.latency > 0).map(n => n.latency);
+            const avgLatency = activeLatencies.length
+                ? Math.round(activeLatencies.reduce((a, b) => a + b, 0) / activeLatencies.length)
+                : 0;
+            const avgUptime = total
+                ? (monitoredNodes.reduce((sum, n) => sum + (Number(n.uptime) || 99.9), 0) / total).toFixed(2)
+                : '0.00';
+            const sslAlerts = monitoredNodes.filter(n => getDaysUntilSslExpiry(n.sslExpiry) <= 30).length;
+            const totalRequests = monitoredNodes.reduce((sum, n) => sum + (Number(n.requests24h) || 0), 0);
+            const totalBandwidth = monitoredNodes.reduce((sum, n) => sum + (Number(n.bandwidthGb) || 0), 0).toFixed(1);
+
+            document.getElementById('statTotalNodes').textContent = total;
+            document.getElementById('statOnlineNodes').textContent = `${onlineCount} ONLINE`;
+            document.getElementById('statAvgUptime').textContent = `${avgUptime}%`;
+            document.getElementById('statAvgLatency').textContent = `${avgLatency}ms AVG`;
+            document.getElementById('statSslAlerts').textContent = sslAlerts;
+            document.getElementById('statSslSub').textContent = sslAlerts > 0 ? 'ACTION REQUIRED' : 'ALL CERTS VALID';
+            document.getElementById('statTotalTraffic').textContent = formatCompactNumber(totalRequests);
+            document.getElementById('statTotalBandwidth').textContent = `${totalBandwidth} GB Bandwidth`;
+
+            renderWebsites();
+        }
+
+        function renderWebsites() {
+            const container = document.getElementById('websitesContainer');
+            const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+
+            const filtered = monitoredNodes.filter(node => {
+                const sslDays = getDaysUntilSslExpiry(node.sslExpiry);
+                if (currentFilter === 'ONLINE' && node.status !== 'ONLINE') return false;
+                if (currentFilter === 'ISSUES' && node.status === 'ONLINE') return false;
+                if (currentFilter === 'SSL_WARN' && sslDays > 30) return false;
+
+                if (query) {
+                    const hay = `${node.name} ${node.url} ${node.category} ${node.serverIp || ''}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="hud-panel rounded-2xl p-10 text-center space-y-3">
+                        <i class="fa-solid fa-satellite-dish text-3xl text-cyan-400/60"></i>
+                        <h3 class="font-hud text-sm tracking-widest text-cyan-300">NO TELEMETRY NODES MATCH FILTER</h3>
+                        <p class="font-mono text-xs text-slate-400">Adjust active filters or deploy a new website endpoint to LocalStorage.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(node => {
+                const sslDays = getDaysUntilSslExpiry(node.sslExpiry);
+                const isOffline = node.status === 'OFFLINE';
+                const isDegraded = node.status === 'DEGRADED';
+
+                const statusBadge = isOffline
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/50 text-rose-300 font-mono text-[11px] font-bold text-glow-crimson"><span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>OFFLINE (${node.httpCode || 503})</span>`
+                    : isDegraded
+                        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/15 border border-amber-400/50 text-amber-300 font-mono text-[11px] font-bold text-glow-amber"><span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>DEGRADED (${node.latency}ms)</span>`
+                        : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-mono text-[11px] font-bold"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>ONLINE (${node.httpCode || 200})</span>`;
+
+                let sslClass = 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10';
+                let sslLabel = `VALID (${sslDays}D LEFT)`;
+                if (sslDays <= 0) {
+                    sslClass = 'text-rose-300 border-rose-500/50 bg-rose-500/15 text-glow-crimson';
+                    sslLabel = `EXPIRED (${Math.abs(sslDays)}D AGO)`;
+                } else if (sslDays <= 30) {
+                    sslClass = 'text-amber-300 border-amber-400/50 bg-amber-500/15 text-glow-amber';
+                    sslLabel = `EXPIRING IN ${sslDays}D`;
+                }
+
+                return `
+                    <article class="hud-panel rounded-2xl p-4 sm:p-5 transition-all">
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                            <!-- Col 1-4: Node Identity & Status -->
+                            <div class="lg:col-span-4 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${statusBadge}
+                                    <span class="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/25 font-mono text-[10px] text-cyan-300">
+                                        ${escapeHtml(node.category || 'PRODUCTION')}
+                                    </span>
+                                </div>
+                                <h3 class="font-hud text-base sm:text-lg font-bold tracking-wide text-cyan-100">
+                                    ${escapeHtml(node.name)}
+                                </h3>
+                                <a href="${escapeHtml(node.url)}" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1.5 font-mono text-xs text-cyan-400 hover:text-cyan-200 break-all">
+                                    <span>${escapeHtml(node.url)}</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                </a>
+                            </div>
+
+                            <!-- Col 5-7: SSL Certificate & Response Metrics -->
+                            <div class="lg:col-span-3 grid grid-cols-2 gap-2.5 font-mono text-xs">
+                                <div class="p-2.5 rounded-xl bg-[#030b17]/90 border border-cyan-500/20">
+                                    <div class="text-[10px] text-slate-400">LATENCY / UPTIME</div>
+                                    <div class="font-bold text-cyan-200 mt-0.5">${isOffline ? 'TIMEOUT' : node.latency + 'ms'} <span class="text-emerald-400 font-normal">(${node.uptime}%)</span></div>
+                                </div>
+                                <div class="p-2.5 rounded-xl border ${sslClass}">
+                                    <div class="text-[10px] opacity-80">SSL CERTIFICATE</div>
+                                    <div class="font-bold mt-0.5">${sslLabel}</div>
+                                </div>
+                            </div>
+
+                            <!-- Col 8-10: 24H Traffic Telemetry & Sparkline -->
+                            <div class="lg:col-span-3 p-2.5 rounded-xl bg-[#030b17]/90 border border-cyan-500/20 flex items-center justify-between gap-3">
+                                <div class="font-mono text-xs shrink-0">
+                                    <div class="text-[10px] text-slate-400">24H TRAFFIC</div>
+                                    <div class="font-bold text-cyan-200 mt-0.5">${formatCompactNumber(node.visitors24h || 0)} <span class="text-[10px] text-cyan-400 font-normal">VISITS</span></div>
+                                    <div class="text-[10px] text-blue-300">${node.bandwidthGb || 0} GB BW</div>
+                                </div>
+                                <div class="w-28 sm:w-32 shrink-0">
+                                    ${generateSparklineSVG(node.trafficHistory, node.status)}
+                                </div>
+                            </div>
+
+                            <!-- Col 11-12: Tactical Actions -->
+                            <div class="lg:col-span-2 flex flex-wrap lg:justify-end items-center gap-2">
+                                <button onclick="openDeepModal('${escapeHtml(node.id)}')" title="Deep Packet & SSL Telemetry"
+                                    class="px-2.5 py-2 rounded-lg border border-cyan-500/35 bg-cyan-950/40 hover:bg-cyan-500/20 text-cyan-300 font-mono text-xs transition">
+                                    <i class="fa-solid fa-wave-square"></i>
+                                </button>
+                                <button onclick="openEditModal('${escapeHtml(node.id)}')" title="Edit Node Configuration"
+                                    class="px-2.5 py-2 rounded-lg border border-blue-500/35 bg-blue-950/40 hover:bg-blue-500/20 text-blue-300 font-mono text-xs transition">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteWebsiteNode('${escapeHtml(node.id)}')" title="Remove Node from LocalStorage"
+                                    class="px-2.5 py-2 rounded-lg border border-rose-500/35 bg-rose-950/40 hover:bg-rose-500/20 text-rose-300 font-mono text-xs transition">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 7. ADD / EDIT / DELETE WEBSITE NODES (PERSISTED TO LOCALSTORAGE)
+         */
+        function openAddModal() {
+            document.getElementById('nodeFormTitle').textContent = 'DEPLOY NEW TELEMETRY NODE';
+            document.getElementById('editNodeId').value = '';
+            document.getElementById('nodeForm').reset();
+            document.getElementById('nodeSslExpiry').value = daysFromNowISO(90);
+            document.getElementById('nodeSslIssuer').value = "Let's Encrypt Authority X3";
+            document.getElementById('nodeBaselineVisits').value = 18500;
+
+            const modal = document.getElementById('nodeFormModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function openEditModal(nodeId) {
+            const node = monitoredNodes.find(n => n.id === nodeId);
+            if (!node) return;
+
+            document.getElementById('nodeFormTitle').textContent = 'RECONFIGURE TELEMETRY NODE';
+            document.getElementById('editNodeId').value = node.id;
+            document.getElementById('nodeName').value = node.name;
+            document.getElementById('nodeUrl').value = node.url;
+            document.getElementById('nodeCategory').value = node.category || 'PRODUCTION';
+            document.getElementById('nodeSslExpiry').value = node.sslExpiry || daysFromNowISO(60);
+            document.getElementById('nodeSslIssuer').value = node.sslIssuer || "Let's Encrypt R3";
+            document.getElementById('nodeBaselineVisits').value = node.visitors24h || 15000;
+            document.getElementById('nodeCheckInterval').value = String(node.checkInterval || 60);
+            document.getElementById('nodeStatusOverride').value = node.manualOverride || 'AUTO';
+
+            const modal = document.getElementById('nodeFormModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeNodeFormModal() {
+            const modal = document.getElementById('nodeFormModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveWebsiteNode(event) {
+            event.preventDefault();
+            const existingId = document.getElementById('editNodeId').value;
+            const name = document.getElementById('nodeName').value.trim().toUpperCase();
+            const url = document.getElementById('nodeUrl').value.trim();
+            const category = document.getElementById('nodeCategory').value;
+            const sslExpiry = document.getElementById('nodeSslExpiry').value;
+            const sslIssuer = document.getElementById('nodeSslIssuer').value.trim() || "Let's Encrypt R3";
+            const visitors24h = Math.max(0, Number(document.getElementById('nodeBaselineVisits').value) || 0);
+            const checkInterval = Number(document.getElementById('nodeCheckInterval').value) || 60;
+            const manualOverride = document.getElementById('nodeStatusOverride').value;
+
+            if (existingId) {
+                const idx = monitoredNodes.findIndex(n => n.id === existingId);
+                if (idx !== -1) {
+                    monitoredNodes[idx] = {
+                        ...monitoredNodes[idx],
+                        name,
+                        url,
+                        category,
+                        sslExpiry,
+                        sslIssuer,
+                        visitors24h,
+                        requests24h: visitors24h * 6,
+                        bandwidthGb: Number((visitors24h * 0.00045).toFixed(1)),
+                        checkInterval,
+                        manualOverride
+                    };
+                    await probeSingleWebsite(monitoredNodes[idx]);
+                    saveNodes(`UPDATED NODE: ${name}`);
+                }
+            } else {
+                const newNode = {
+                    id: 'node-' + Date.now(),
+                    name,
+                    url,
+                    category,
+                    checkInterval,
+                    manualOverride,
+                    status: 'ONLINE',
+                    httpCode: 200,
+                    latency: 42,
+                    uptime: 99.98,
+                    sslExpiry,
+                    sslIssuer,
+                    visitors24h,
+                    requests24h: visitors24h * 6,
+                    bandwidthGb: Number((visitors24h * 0.00045).toFixed(1)),
+                    ttfb: 24,
+                    dnsTime: 9,
+                    serverIp: `104.21.${Math.floor(Math.random() * 200 + 10)}.${Math.floor(Math.random() * 200 + 10)}`,
+                    trafficHistory: [38, 44, 49, 53, 61, 58, 67, 72, 69, 76, 81, 84]
+                };
+                await probeSingleWebsite(newNode);
+                monitoredNodes.unshift(newNode);
+                saveNodes(`DEPLOYED NEW NODE: ${name}`);
+            }
+
+            closeNodeFormModal();
+            renderDashboard();
+        }
+
+        function deleteWebsiteNode(nodeId) {
+            const target = monitoredNodes.find(n => n.id === nodeId);
+            monitoredNodes = monitoredNodes.filter(n => n.id !== nodeId);
+            saveNodes(`REMOVED NODE: ${target ? target.name : nodeId}`);
+            renderDashboard();
+        }
+
+        /**
+         * 8. DEEP TELEMETRY MODAL INSPECTOR
+         */
+        function openDeepModal(nodeId) {
+            const node = monitoredNodes.find(n => n.id === nodeId);
+            if (!node) return;
+            const sslDays = getDaysUntilSslExpiry(node.sslExpiry);
+
+            document.getElementById('deepModalTitle').textContent = `${node.name} // DEEP TELEMETRY`;
+            document.getElementById('deepModalUrl').textContent = `${node.url} • IP ${node.serverIp || '104.21.44.12'}`;
+
+            document.getElementById('deepModalBody').innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">STATUS</div>
+                        <div class="text-sm font-bold text-cyan-300 mt-1">${node.status} (${node.httpCode})</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">TTFB / DNS</div>
+                        <div class="text-sm font-bold text-emerald-300 mt-1">${node.ttfb || 22}ms / ${node.dnsTime || 8}ms</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">SSL DAYS LEFT</div>
+                        <div class="text-sm font-bold ${sslDays <= 30 ? 'text-amber-300' : 'text-emerald-300'} mt-1">${sslDays} DAYS</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">24H REQUESTS</div>
+                        <div class="text-sm font-bold text-blue-300 mt-1">${formatCompactNumber(node.requests24h || 0)}</div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-2">
+                    <div class="text-cyan-300 font-bold">TLS / SSL CERTIFICATE CHAIN</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        <div><span class="text-slate-400">ISSUER:</span> ${escapeHtml(node.sslIssuer)}</div>
+                        <div><span class="text-slate-400">EXPIRES ON:</span> ${escapeHtml(node.sslExpiry)}</div>
+                        <div><span class="text-slate-400">PROTOCOL:</span> TLS 1.3 / QUIC HTTP/3</div>
+                        <div><span class="text-slate-400">CHECK CADENCE:</span> EVERY ${node.checkInterval}s</div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-2">
+                    <div class="text-cyan-300 font-bold">24-HOUR TRAFFIC THROUGHPUT WAVEFORM</div>
+                    <div class="pt-2">${generateSparklineSVG(node.trafficHistory, node.status)}</div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="closeDeepModal(); askMetanoiaAI('Analyze the telemetry and SSL health for ${escapeHtml(node.name)} (${escapeHtml(node.url)}).');"
+                        class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-hud font-bold text-xs tracking-wider">
+                        <i class="fa-solid fa-robot mr-1.5"></i>DIAGNOSE WITH METANOIA AI
+                    </button>
+                </div>
+            `;
+
+            const modal = document.getElementById('deepTelemetryModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeepModal() {
+            const modal = document.getElementById('deepTelemetryModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        /**
+         * 9. FLOATING AI CHAT BUBBLE & HOLOGRAPHIC MODAL DIALOG
+         */
+        function toggleAiQuickBar() {
+            const bar = document.getElementById('aiQuickBar');
+            bar.classList.toggle('hidden');
+            if (!bar.classList.contains('hidden')) {
+                document.getElementById('aiPromptInput')?.focus();
+            }
+        }
+
+        function handleAiPromptSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('aiPromptInput');
+            const prompt = input.value.trim();
+            if (!prompt) return;
+            input.value = '';
+            document.getElementById('aiQuickBar').classList.add('hidden');
+            askMetanoiaAI(prompt);
+        }
+
+        function handleModalFollowUp(event) {
+            event.preventDefault();
+            const input = document.getElementById('aiFollowUpInput');
+            const prompt = input.value.trim();
+            if (!prompt) return;
+            input.value = '';
+            askMetanoiaAI(prompt);
+        }
+
+        function buildTelemetryContextSummary() {
+            return monitoredNodes.map(n => {
+                const sslDays = getDaysUntilSslExpiry(n.sslExpiry);
+                return `- ${n.name} (${n.url}) | Status: ${n.status} | Latency: ${n.latency}ms | Uptime: ${n.uptime}% | SSL Expires in: ${sslDays} days (${n.sslExpiry}) | 24h Visits: ${n.visitors24h} | Bandwidth: ${n.bandwidthGb}GB`;
+            }).join('\n');
+        }
+
+        function generateOfflineJarvisDiagnostic(prompt) {
+            const offlineNodes = monitoredNodes.filter(n => n.status === 'OFFLINE');
+            const degradedNodes = monitoredNodes.filter(n => n.status === 'DEGRADED');
+            const expiringSsl = monitoredNodes.filter(n => getDaysUntilSslExpiry(n.sslExpiry) <= 30);
+            const totalVisits = monitoredNodes.reduce((s, n) => s + (n.visitors24h || 0), 0);
+
+            let report = `[METANOIA TACTICAL DIAGNOSTIC // LOCAL TELEMETRY ENGINE]\n`;
+            report += `DIRECTIVE: "${prompt}"\n\n`;
+            report += `1. FLEET AVAILABILITY SUMMARY:\n`;
+            report += `   • Total Monitored Nodes: ${monitoredNodes.length}\n`;
+            report += `   • Critical Offline Nodes: ${offlineNodes.length ? offlineNodes.map(n => `${n.name} (${n.url})`).join(', ') : 'NONE — All primary endpoints responsive.'}\n`;
+            report += `   • Degraded Latency Nodes: ${degradedNodes.length ? degradedNodes.map(n => `${n.name} at ${n.latency}ms`).join(', ') : 'NONE — Edge response times nominal.'}\n\n`;
+            report += `2. SSL / TLS SECURITY SHIELD:\n`;
+            report += expiringSsl.length
+                ? expiringSsl.map(n => {
+                    const d = getDaysUntilSslExpiry(n.sslExpiry);
+                    return `   • [WARNING] ${n.name}: ${d <= 0 ? 'EXPIRED ' + Math.abs(d) + ' days ago' : 'Expires in ' + d + ' days'} (${n.sslExpiry}) — Renew via ${n.sslIssuer}.`;
+                }).join('\n') + '\n\n'
+                : `   • All monitored SSL certificates have >30 days validity remaining.\n\n`;
+            report += `3. TRAFFIC & BANDWIDTH TELEMETRY:\n`;
+            report += `   • Aggregate 24-Hour Visitors: ${totalVisits.toLocaleString()} across active domains.\n`;
+            report += `   • Persistence Engine: Synced with Browser LocalStorage (${MetanoiaDB.getStorageStats().totalKB} KB).\n\n`;
+            report += `RECOMMENDATION: ${offlineNodes.length || expiringSsl.length ? 'Prioritize immediate SSL renewal and failover inspection on flagged nodes.' : 'All systems operating within optimal parameters, Commander.'}`;
+            return report;
+        }
+
+        async function askMetanoiaAI(prompt) {
+            const modal = document.getElementById('aiResponseModal');
+            const loading = document.getElementById('aiLoadingState');
+            const contentEl = document.getElementById('aiResponseContent');
+            const subEl = document.getElementById('aiModalQuerySub');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            subEl.textContent = `QUERY: ${prompt.toUpperCase()}`;
+            contentEl.textContent = '';
+            loading.classList.remove('hidden');
+
+            let finalReply = '';
+            const telemetrySnapshot = buildTelemetryContextSummary();
+
+            if (!isEffectivelyOffline()) {
+                try {
+                    const apiKey = "";
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [{
+                                    text: `You are METANOIA, a JARVIS-style tactical AI systems monitor. Be concise, authoritative, and analytical. Use clean plain text formatting (no markdown asterisks). Analyze the user's question using this live website telemetry stored in Browser LocalStorage:\n\n${telemetrySnapshot}\n\nUser Question: ${prompt}`
+                                }]
+                            }]
+                        })
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        finalReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    }
+                } catch (err) {
+                    // Fallback to local tactical engine seamlessly
+                }
+            }
+
+            if (!finalReply) {
+                await new Promise(r => setTimeout(r, 450));
+                finalReply = generateOfflineJarvisDiagnostic(prompt);
+            }
+
+            loading.classList.add('hidden');
+            lastAiSpeechText = finalReply;
+            MetanoiaDB.saveAiTurn(prompt, finalReply);
+            typewriterRender(contentEl, finalReply);
+        }
+
+        function typewriterRender(element, text) {
+            element.classList.add('hud-cursor');
+            element.textContent = '';
+            let i = 0;
+            const step = Math.max(2, Math.ceil(text.length / 140));
+            const timer = setInterval(() => {
+                element.textContent += text.slice(i, i + step);
+                i += step;
+                if (i >= text.length) {
+                    clearInterval(timer);
+                    element.classList.remove('hud-cursor');
+                }
+            }, 14);
+        }
+
+        function speakAiResponse() {
+            if (!('speechSynthesis' in window) || !lastAiSpeechText) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(lastAiSpeechText.replace(/[#*_\[\]]/g, ''));
+            utterance.rate = 1.04;
+            utterance.pitch = 0.92;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function closeAiModal() {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            const modal = document.getElementById('aiResponseModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        /**
+         * 10. INITIALIZE HUD ON LOAD
+         */
+// ... existing code ... -->
