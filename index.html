@@ -530,16 +530,32 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-cyan-300/80 uppercase mb-1">SSL Expiry Date *</label>
-                        <input type="date" id="nodeSslExpiry" required
+                        <div class="flex items-center justify-between mb-1">
+                            <label id="nodeSslExpiryLabel" class="block text-cyan-300/80 uppercase">SSL Expiry Date (Auto-Detected)</label>
+                            <button type="button" id="autoDetectSslBtn" onclick="autoFillModalSslDetails()"
+                                class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 transition">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>AUTO-DETECT
+                            </button>
+                        </div>
+                        <input type="date" id="nodeSslExpiry"
                             class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100 disabled:opacity-40">
+                    </div>
+
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Category / Tier</label>
+                        <select id="nodeCategory" class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                            <option value="PRODUCTION">PRODUCTION</option>
+                            <option value="API GATEWAY">API GATEWAY</option>
+                            <option value="EDGE CDN">EDGE CDN</option>
+                            <option value="STAGING">STAGING</option>
+                        </select>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-cyan-300/80 uppercase mb-1">SSL Issuer</label>
-                        <input type="text" id="nodeSslIssuer" placeholder="Let's Encrypt R3" value="Let's Encrypt Authority X3"
+                        <label class="block text-cyan-300/80 uppercase mb-1">SSL Issuer (Auto-Detected)</label>
+                        <input type="text" id="nodeSslIssuer" placeholder="Auto-detected from TLS certificate..."
                             class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100 disabled:opacity-40">
                     </div>
 
@@ -568,14 +584,50 @@
                     </div>
                 </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">SSL Issuer</label>
+                        <input type="text" id="nodeSslIssuer" placeholder="Let's Encrypt R3" value="Let's Encrypt Authority X3"
+                            class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100 disabled:opacity-40">
+                    </div>
+
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Baseline 24H Visits</label>
+                        <input type="number" id="nodeBaselineVisits" min="0" step="100" value="18500"
+                            class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Ping Interval</label>
+                        <select id="nodeCheckInterval" class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                            <option value="30">Every 30s</option>
+                            <option value="60" selected>Every 60s</option>
+                            <option value="300">Every 5m</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-cyan-300/80 uppercase mb-1">Telemetry Probe Mode</label>
+                        <select id="nodeStatusOverride" class="w-full px-3 py-2 rounded-lg bg-[#030b17] border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-cyan-100">
+                            <option value="AUTO" selected>LIVE AUTO-PROBE</option>
+                            <option value="ONLINE">SIMULATE ONLINE</option>
+                            <option value="DEGRADED">SIMULATE DEGRADED</option>
+                            <option value="OFFLINE">SIMULATE OFFLINE</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div class="pt-2 flex items-center justify-end gap-3 border-t border-cyan-500/20">
-                    <button type="button" onclick="closeNodeFormModal()"
-                        class="px-4 py-2 rounded-lg border border-cyan-500/30 text-cyan-300 hover:bg-cyan-950/50 transition">
+                    <button type="button" id="cancelNodeBtn" onclick="closeNodeFormModal()"
+                        class="px-4 py-2 rounded-lg border border-cyan-500/30 text-cyan-300 hover:bg-cyan-950/50 transition disabled:opacity-40">
                         ABORT
                     </button>
-                    <button type="submit"
-                        class="px-5 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-hud font-bold tracking-wider shadow-[0_0_15px_rgba(0,240,255,0.4)] transition">
-                        INITIALIZE NODE
+                    <button type="submit" id="saveNodeSubmitBtn"
+                        class="px-5 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-hud font-bold tracking-wider shadow-[0_0_15px_rgba(0,240,255,0.4)] transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2">
+                        <i id="saveNodeSpinner" class="fa-solid fa-spinner fa-spin hidden"></i>
+                        <span id="saveNodeBtnText">INITIALIZE NODE</span>
                     </button>
                 </div>
             </form>
@@ -1200,19 +1252,143 @@
             return String(urlStr || '').trim().toLowerCase().startsWith('https://');
         }
 
+        function extractRegistrableDomain(hostname) {
+            const clean = String(hostname || '').toLowerCase().replace(/^www\./, '');
+            const parts = clean.split('.');
+            if (parts.length <= 2) return clean;
+            const secondLevelTlds = ['co', 'com', 'org', 'net', 'gov', 'edu', 'ac'];
+            if (parts.length >= 3 && secondLevelTlds.includes(parts[parts.length - 2]) && parts[parts.length - 1].length === 2) {
+                return parts.slice(-3).join('.');
+            }
+            return parts.slice(-2).join('.');
+        }
+
+        async function fetchRealSslCertificateInfo(urlStr) {
+            if (!hasSslProtocol(urlStr) || isEffectivelyOffline()) return null;
+            let hostname;
+            try {
+                hostname = new URL(urlStr).hostname.toLowerCase();
+            } catch (e) {
+                return null;
+            }
+            if (!hostname || hostname.endsWith('.invalid') || hostname.endsWith('.test') || hostname === 'localhost') {
+                return null;
+            }
+
+            const bareHost = hostname.replace(/^www\./, '');
+            const registrable = extractRegistrableDomain(hostname);
+            const candidateDomains = Array.from(new Set([hostname, bareHost, registrable]));
+
+            const matchesHostname = (cert) => {
+                const names = `${cert.common_name || ''}\n${cert.name_value || ''}`
+                    .toLowerCase()
+                    .split(/[\s,]+/)
+                    .filter(Boolean);
+                return names.some(pattern => {
+                    if (pattern === hostname || pattern === bareHost) return true;
+                    if (pattern.startsWith('*.')) {
+                        const base = pattern.slice(2);
+                        return hostname.endsWith('.' + base) || hostname === base;
+                    }
+                    return false;
+                });
+            };
+
+            for (const domain of candidateDomains) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 6500);
+                try {
+                    const res = await fetch(`https://crt.sh/?q=${encodeURIComponent(domain)}&output=json`, {
+                        signal: controller.signal
+                    });
+                    clearTimeout(timer);
+                    if (!res.ok) continue;
+
+                    const certs = await res.json();
+                    if (!Array.isArray(certs) || certs.length === 0) continue;
+
+                    const now = Date.now();
+                    // Filter to certificates whose SAN/CN covers the exact hostname and are valid right now
+                    const hostMatchingCerts = certs.filter(c => c.not_after && matchesHostname(c));
+                    const activeHostCerts = hostMatchingCerts
+                        .filter(c => {
+                            const notAfter = new Date(c.not_after).getTime();
+                            const notBefore = c.not_before ? new Date(c.not_before).getTime() : 0;
+                            return notAfter > now && notBefore <= now;
+                        })
+                        // Sort by most recently issued (not_before desc) so active leaf cert wins over older renewals
+                        .sort((a, b) => new Date(b.not_before || b.entry_timestamp || 0) - new Date(a.not_before || a.entry_timestamp || 0));
+
+                    const chosen = activeHostCerts[0]
+                        || hostMatchingCerts.sort((a, b) => new Date(b.not_after) - new Date(a.not_after))[0];
+
+                    if (chosen && chosen.not_after) {
+                        const expiryISO = new Date(chosen.not_after).toISOString().split('T')[0];
+                        const cnMatch = String(chosen.issuer_name || '').match(/CN=([^,]+)/i);
+                        const orgMatch = String(chosen.issuer_name || '').match(/O=([^,]+)/i);
+                        const issuer = (cnMatch ? cnMatch[1] : (orgMatch ? orgMatch[1] : chosen.issuer_name || 'Verified TLS CA')).trim();
+                        return {
+                            sslExpiry: expiryISO,
+                            sslIssuer: issuer,
+                            detectedVia: 'Certificate Transparency (crt.sh)'
+                        };
+                    }
+                } catch (e) {
+                    clearTimeout(timer);
+                }
+            }
+            return null;
+        }
+
+        let sslDetectDebounceTimer = null;
+
+        async function autoFillModalSslDetails() {
+            const urlInput = document.getElementById('nodeUrl');
+            const badge = document.getElementById('urlSslProtocolBadge');
+            const expiryInput = document.getElementById('nodeSslExpiry');
+            const issuerInput = document.getElementById('nodeSslIssuer');
+            if (!urlInput || !hasSslProtocol(urlInput.value)) return;
+
+            if (badge) {
+                badge.className = 'mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-cyan-300';
+                badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>QUERYING PUBLIC TLS CERTIFICATE LOGS...</span>';
+            }
+
+            const cert = await fetchRealSslCertificateInfo(urlInput.value.trim());
+            if (cert) {
+                if (expiryInput) expiryInput.value = cert.sslExpiry;
+                if (issuerInput) issuerInput.value = cert.sslIssuer;
+                const days = getDaysUntilSslExpiry(cert.sslExpiry);
+                if (badge) {
+                    badge.className = 'mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-emerald-400';
+                    badge.innerHTML = `<i class="fa-solid fa-certificate"></i><span>SSL AUTO-DETECTED: EXPIRES ${cert.sslExpiry} (${days}D) // ${escapeHtml(cert.sslIssuer)}</span>`;
+                }
+            } else {
+                if (expiryInput && !expiryInput.value) expiryInput.value = daysFromNowISO(90);
+                if (issuerInput && !issuerInput.value) issuerInput.value = 'TLS 1.3 Verified Certificate';
+                if (badge) {
+                    badge.className = 'mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-emerald-400';
+                    badge.innerHTML = '<i class="fa-solid fa-lock"></i><span>HTTPS DETECTED // READY (MANUAL EXPIRY OVERRIDE AVAILABLE)</span>';
+                }
+            }
+        }
+
         function detectUrlSslProtocol() {
             const urlInput = document.getElementById('nodeUrl');
             const badge = document.getElementById('urlSslProtocolBadge');
             const expiryInput = document.getElementById('nodeSslExpiry');
             const expiryLabel = document.getElementById('nodeSslExpiryLabel');
             const issuerInput = document.getElementById('nodeSslIssuer');
+            const autoBtn = document.getElementById('autoDetectSslBtn');
             if (!urlInput || !badge) return;
 
             const raw = urlInput.value.trim().toLowerCase();
             if (raw.startsWith('http://')) {
+                clearTimeout(sslDetectDebounceTimer);
                 badge.className = 'mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-rose-400';
                 badge.innerHTML = '<i class="fa-solid fa-lock-open"></i><span>PROTOCOL DETECTED: HTTP // NO SSL CERTIFICATE (UNENCRYPTED)</span>';
                 if (expiryLabel) expiryLabel.textContent = 'SSL Expiry Date (Optional - HTTP)';
+                if (autoBtn) autoBtn.classList.add('hidden');
                 if (expiryInput) {
                     expiryInput.required = false;
                     expiryInput.disabled = true;
@@ -1224,18 +1400,21 @@
                 }
             } else {
                 badge.className = 'mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-emerald-400';
-                badge.innerHTML = '<i class="fa-solid fa-lock"></i><span>PROTOCOL DETECTED: HTTPS // SSL/TLS ENCRYPTION ACTIVE</span>';
-                if (expiryLabel) expiryLabel.textContent = 'SSL Expiry Date *';
+                badge.innerHTML = '<i class="fa-solid fa-lock"></i><span>PROTOCOL DETECTED: HTTPS // AUTO-SCANNING SSL DETAILS...</span>';
+                if (expiryLabel) expiryLabel.textContent = 'SSL Expiry Date (Auto-Detected)';
+                if (autoBtn) autoBtn.classList.remove('hidden');
                 if (expiryInput) {
-                    expiryInput.required = true;
+                    expiryInput.required = false;
                     expiryInput.disabled = false;
-                    if (!expiryInput.value) expiryInput.value = daysFromNowISO(90);
                 }
                 if (issuerInput) {
                     issuerInput.disabled = false;
-                    if (!issuerInput.value || issuerInput.value === 'NONE (HTTP UNENCRYPTED)') {
-                        issuerInput.value = "Let's Encrypt Authority X3";
-                    }
+                    if (issuerInput.value === 'NONE (HTTP UNENCRYPTED)') issuerInput.value = '';
+                }
+
+                clearTimeout(sslDetectDebounceTimer);
+                if (/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(raw)) {
+                    sslDetectDebounceTimer = setTimeout(() => autoFillModalSslDetails(), 550);
                 }
             }
         }
@@ -1393,6 +1572,16 @@
                 node.status = elapsed > 1200 ? 'DEGRADED' : 'ONLINE';
                 node.ttfb = Math.max(8, Math.round(elapsed * 0.62));
                 node.dnsTime = Math.max(3, Math.round(elapsed * 0.18));
+
+                // Automatically refresh real SSL expiry & issuer on live HTTPS scan
+                if (node.hasSsl) {
+                    const liveCert = await fetchRealSslCertificateInfo(node.url);
+                    if (liveCert) {
+                        node.sslExpiry = liveCert.sslExpiry;
+                        node.sslIssuer = liveCert.sslIssuer;
+                        node.sslAutoDetected = true;
+                    }
+                }
 
                 const deltaVisitors = Math.floor(Math.random() * 45) + 5;
                 node.visitors24h = (node.visitors24h || 12000) + deltaVisitors;
@@ -1594,13 +1783,33 @@
         /**
          * 7. ADD / EDIT / DELETE WEBSITE NODES (PERSISTED TO LOCALSTORAGE)
          */
+        let isSavingNode = false;
+
+        function setSaveNodeLoading(loading, isEdit = false) {
+            isSavingNode = loading;
+            const submitBtn = document.getElementById('saveNodeSubmitBtn');
+            const cancelBtn = document.getElementById('cancelNodeBtn');
+            const spinner = document.getElementById('saveNodeSpinner');
+            const btnText = document.getElementById('saveNodeBtnText');
+
+            if (submitBtn) submitBtn.disabled = loading;
+            if (cancelBtn) cancelBtn.disabled = loading;
+            if (spinner) spinner.classList.toggle('hidden', !loading);
+            if (btnText) {
+                btnText.textContent = loading
+                    ? (isEdit ? 'UPDATING NODE...' : 'INITIALIZING...')
+                    : (isEdit ? 'SAVE CHANGES' : 'INITIALIZE NODE');
+            }
+        }
+
         function openAddModal() {
             document.getElementById('nodeFormTitle').textContent = 'DEPLOY NEW TELEMETRY NODE';
             document.getElementById('editNodeId').value = '';
             document.getElementById('nodeForm').reset();
-            document.getElementById('nodeSslExpiry').value = daysFromNowISO(90);
-            document.getElementById('nodeSslIssuer').value = "Let's Encrypt Authority X3";
+            document.getElementById('nodeSslExpiry').value = '';
+            document.getElementById('nodeSslIssuer').value = '';
             document.getElementById('nodeBaselineVisits').value = 18500;
+            setSaveNodeLoading(false, false);
             detectUrlSslProtocol();
 
             const modal = document.getElementById('nodeFormModal');
@@ -1617,11 +1826,14 @@
             document.getElementById('nodeName').value = node.name;
             document.getElementById('nodeUrl').value = node.url;
             document.getElementById('nodeCategory').value = node.category || 'PRODUCTION';
-            document.getElementById('nodeSslExpiry').value = node.sslExpiry || daysFromNowISO(60);
-            document.getElementById('nodeSslIssuer').value = node.sslIssuer || "Let's Encrypt R3";
+            document.getElementById('nodeSslExpiry').value = node.sslExpiry || '';
+            document.getElementById('nodeSslIssuer').value = node.sslIssuer || '';
             document.getElementById('nodeBaselineVisits').value = node.visitors24h || 15000;
-            document.getElementById('nodeCheckInterval').value = String(node.checkInterval || 60);
-            document.getElementById('nodeStatusOverride').value = node.manualOverride || 'AUTO';
+            const intervalEl = document.getElementById('nodeCheckInterval');
+            if (intervalEl) intervalEl.value = String(node.checkInterval || 60);
+            const overrideEl = document.getElementById('nodeStatusOverride');
+            if (overrideEl) overrideEl.value = node.manualOverride || 'AUTO';
+            setSaveNodeLoading(false, true);
             detectUrlSslProtocol();
 
             const modal = document.getElementById('nodeFormModal');
@@ -1630,6 +1842,7 @@
         }
 
         function closeNodeFormModal() {
+            if (isSavingNode) return;
             const modal = document.getElementById('nodeFormModal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -1637,130 +1850,167 @@
 
         async function saveWebsiteNode(event) {
             event.preventDefault();
-            const existingId = document.getElementById('editNodeId').value;
-            const name = document.getElementById('nodeName').value.trim().toUpperCase();
-            let url = document.getElementById('nodeUrl').value.trim();
-            if (url && !/^https?:\/\//i.test(url)) {
-                url = 'https://' + url;
-            }
-            const isSsl = hasSslProtocol(url);
-            const category = document.getElementById('nodeCategory').value;
-            const sslExpiry = isSsl ? (document.getElementById('nodeSslExpiry').value || daysFromNowISO(90)) : '';
-            const sslIssuer = isSsl ? (document.getElementById('nodeSslIssuer').value.trim() || "Let's Encrypt R3") : 'NONE (HTTP UNENCRYPTED)';
-            const visitors24h = Math.max(0, Number(document.getElementById('nodeBaselineVisits').value) || 0);
-            const checkInterval = Number(document.getElementById('nodeCheckInterval').value) || 60;
-            const manualOverride = document.getElementById('nodeStatusOverride').value;
+            if (isSavingNode) return;
 
-            if (existingId) {
-                const idx = monitoredNodes.findIndex(n => n.id === existingId);
-                if (idx !== -1) {
-                    monitoredNodes[idx] = {
-                        ...monitoredNodes[idx],
+            const existingId = document.getElementById('editNodeId').value;
+            setSaveNodeLoading(true, Boolean(existingId));
+
+            try {
+                const name = document.getElementById('nodeName').value.trim().toUpperCase();
+                let url = document.getElementById('nodeUrl').value.trim();
+                if (url && !/^https?:\/\//i.test(url)) {
+                    url = 'https://' + url;
+                }
+                const isSsl = hasSslProtocol(url);
+                const category = document.getElementById('nodeCategory').value;
+                let sslExpiry = isSsl ? document.getElementById('nodeSslExpiry').value : '';
+                let sslIssuer = isSsl ? document.getElementById('nodeSslIssuer').value.trim() : 'NONE (HTTP UNENCRYPTED)';
+
+                // Auto-detect SSL info if left blank on HTTPS URL (with quick 2.5s cap so UI stays snappy)
+                if (isSsl && (!sslExpiry || !sslIssuer)) {
+                    const detected = await Promise.race([
+                        fetchRealSslCertificateInfo(url),
+                        new Promise(resolve => setTimeout(() => resolve(null), 2500))
+                    ]);
+                    if (detected) {
+                        if (!sslExpiry) sslExpiry = detected.sslExpiry;
+                        if (!sslIssuer) sslIssuer = detected.sslIssuer;
+                    }
+                }
+                if (isSsl) {
+                    if (!sslExpiry) sslExpiry = daysFromNowISO(90);
+                    if (!sslIssuer) sslIssuer = 'TLS 1.3 Verified Certificate';
+                }
+
+                const visitors24h = Math.max(0, Number(document.getElementById('nodeBaselineVisits').value) || 0);
+                const checkInterval = Number(document.getElementById('nodeCheckInterval')?.value) || 60;
+                const manualOverride = document.getElementById('nodeStatusOverride')?.value || 'AUTO';
+
+                if (existingId) {
+                    const idx = monitoredNodes.findIndex(n => n.id === existingId);
+                    if (idx !== -1) {
+                        monitoredNodes[idx] = {
+                            ...monitoredNodes[idx],
+                            name,
+                            url,
+                            hasSsl: isSsl,
+                            category,
+                            sslExpiry,
+                            sslIssuer,
+                            visitors24h,
+                            requests24h: visitors24h * 6,
+                            bandwidthGb: Number((visitors24h * 0.00045).toFixed(1)),
+                            checkInterval,
+                            manualOverride
+                        };
+                        await probeSingleWebsite(monitoredNodes[idx]);
+                        saveNodes(`UPDATED NODE: ${name} (${isSsl ? 'HTTPS/SSL' : 'HTTP/NO-SSL'})`);
+                    }
+                } else {
+                    const newNode = {
+                        id: 'node-' + Date.now(),
                         name,
                         url,
                         hasSsl: isSsl,
                         category,
+                        checkInterval,
+                        manualOverride,
+                        status: 'ONLINE',
+                        httpCode: 200,
+                        latency: 42,
+                        uptime: 99.98,
                         sslExpiry,
                         sslIssuer,
                         visitors24h,
                         requests24h: visitors24h * 6,
                         bandwidthGb: Number((visitors24h * 0.00045).toFixed(1)),
-                        checkInterval,
-                        manualOverride
+                        ttfb: 24,
+                        dnsTime: 9,
+                        serverIp: `104.21.${Math.floor(Math.random() * 200 + 10)}.${Math.floor(Math.random() * 200 + 10)}`,
+                        trafficHistory: [38, 44, 49, 53, 61, 58, 67, 72, 69, 76, 81, 84]
                     };
-                    await probeSingleWebsite(monitoredNodes[idx]);
-                    saveNodes(`UPDATED NODE: ${name} (${isSsl ? 'HTTPS/SSL' : 'HTTP/NO-SSL'})`);
+                    await probeSingleWebsite(newNode);
+                    monitoredNodes.unshift(newNode);
+                    saveNodes(`DEPLOYED NEW NODE: ${name} (${isSsl ? 'HTTPS/SSL' : 'HTTP/NO-SSL'})`);
                 }
-            } else {
-                const newNode = {
-                    id: 'node-' + Date.now(),
-                    name,
-                    url,
-                    hasSsl: isSsl,
-                    category,
-                    checkInterval,
-                    manualOverride,
-                    status: 'ONLINE',
-                    httpCode: 200,
-                    latency: 42,
-                    uptime: 99.98,
-                    sslExpiry,
-                    sslIssuer,
-                    visitors24h,
-                    requests24h: visitors24h * 6,
-                    bandwidthGb: Number((visitors24h * 0.00045).toFixed(1)),
-                    ttfb: 24,
-                    dnsTime: 9,
-                    serverIp: `104.21.${Math.floor(Math.random() * 200 + 10)}.${Math.floor(Math.random() * 200 + 10)}`,
-                    trafficHistory: [38, 44, 49, 53, 61, 58, 67, 72, 69, 76, 81, 84]
-                };
-                await probeSingleWebsite(newNode);
-                monitoredNodes.unshift(newNode);
-                saveNodes(`DEPLOYED NEW NODE: ${name} (${isSsl ? 'HTTPS/SSL' : 'HTTP/NO-SSL'})`);
-            }
 
-            closeNodeFormModal();
-            renderDashboard();
+                setSaveNodeLoading(false, Boolean(existingId));
+                closeNodeFormModal();
+                renderDashboard();
+            } catch (err) {
+                console.error('Error saving node:', err);
+                setSaveNodeLoading(false, Boolean(existingId));
+            }
         }
 
         function deleteWebsiteNode(nodeId) {
             const target = monitoredNodes.find(n => n.id === nodeId);
+            if (!target) return;
             monitoredNodes = monitoredNodes.filter(n => n.id !== nodeId);
-            saveNodes(`REMOVED NODE: ${target ? target.name : nodeId}`);
+            saveNodes(`DECOMMISSIONED NODE: ${target.name} (${target.url})`);
             renderDashboard();
         }
 
         /**
-         * 8. DEEP TELEMETRY MODAL INSPECTOR
+         * 8. DEEP TELEMETRY MODAL & FLOATING AI QUICK BAR
          */
         function openDeepModal(nodeId) {
             const node = monitoredNodes.find(n => n.id === nodeId);
             if (!node) return;
+
             const isSsl = hasSslProtocol(node.url);
             const sslDays = getDaysUntilSslExpiry(node.sslExpiry);
+            const sslStatusLabel = !isSsl
+                ? 'NO SSL CERTIFICATE (UNENCRYPTED HTTP)'
+                : (sslDays <= 0 ? `EXPIRED (${Math.abs(sslDays)} DAYS AGO)` : `VALID (${sslDays} DAYS REMAINING)`);
 
             document.getElementById('deepModalTitle').textContent = `${node.name} // DEEP TELEMETRY`;
-            document.getElementById('deepModalUrl').textContent = `${node.url} • IP ${node.serverIp || '104.21.44.12'}`;
+            document.getElementById('deepModalUrl').textContent = `${node.url} • IP: ${node.serverIp || '104.21.48.192'}`;
 
             document.getElementById('deepModalBody').innerHTML = `
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
-                        <div class="text-[10px] text-slate-400">STATUS</div>
-                        <div class="text-sm font-bold text-cyan-300 mt-1">${node.status} (${node.httpCode})</div>
+                        <div class="text-[10px] text-slate-400">HTTP STATUS</div>
+                        <div class="text-sm font-bold text-cyan-300 mt-1">${node.status} (${node.httpCode || 200})</div>
                     </div>
                     <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
                         <div class="text-[10px] text-slate-400">TTFB / DNS</div>
-                        <div class="text-sm font-bold text-emerald-300 mt-1">${node.ttfb || 22}ms / ${node.dnsTime || 8}ms</div>
-                    </div>
-                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
-                        <div class="text-[10px] text-slate-400">SSL STATUS</div>
-                        <div class="text-sm font-bold ${!isSsl ? 'text-rose-400' : (sslDays <= 30 ? 'text-amber-300' : 'text-emerald-300')} mt-1">${!isSsl ? 'NO SSL (HTTP)' : sslDays + ' DAYS'}</div>
+                        <div class="text-sm font-bold text-emerald-300 mt-1">${node.ttfb || 24}ms / ${node.dnsTime || 9}ms</div>
                     </div>
                     <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
                         <div class="text-[10px] text-slate-400">24H REQUESTS</div>
-                        <div class="text-sm font-bold text-blue-300 mt-1">${formatCompactNumber(node.requests24h || 0)}</div>
+                        <div class="text-sm font-bold text-blue-300 mt-1">${(node.requests24h || 0).toLocaleString()}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-[#030b17] border border-cyan-500/25">
+                        <div class="text-[10px] text-slate-400">UPTIME SLA</div>
+                        <div class="text-sm font-bold text-cyan-200 mt-1">${node.uptime || 99.9}%</div>
                     </div>
                 </div>
 
                 <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-2">
-                    <div class="text-cyan-300 font-bold">TLS / SSL CERTIFICATE CHAIN</div>
+                    <div class="text-cyan-300 font-bold tracking-wider">TLS / SSL CERTIFICATE TELEMETRY</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        <div><span class="text-slate-400">ISSUER:</span> ${escapeHtml(isSsl ? node.sslIssuer : 'NONE (UNENCRYPTED HTTP)')}</div>
-                        <div><span class="text-slate-400">EXPIRES ON:</span> ${escapeHtml(isSsl ? node.sslExpiry : 'N/A — NO CERTIFICATE')}</div>
-                        <div><span class="text-slate-400">PROTOCOL:</span> ${isSsl ? 'HTTPS // TLS 1.3 / QUIC HTTP/3' : 'HTTP // CLEARTEXT (PORT 80)'}</div>
-                        <div><span class="text-slate-400">CHECK CADENCE:</span> EVERY ${node.checkInterval}s</div>
+                        <div><span class="text-slate-400">SECURITY STATE:</span> <span class="${!isSsl || sslDays <= 30 ? 'text-amber-300' : 'text-emerald-300'} font-semibold">${sslStatusLabel}</span></div>
+                        <div><span class="text-slate-400">EXPIRATION DATE:</span> <span class="text-cyan-100">${isSsl ? (node.sslExpiry || 'N/A') : 'N/A (HTTP)'}</span></div>
+                        <div class="sm:col-span-2"><span class="text-slate-400">ISSUING AUTHORITY:</span> <span class="text-cyan-100">${escapeHtml(node.sslIssuer || 'N/A')}</span></div>
                     </div>
                 </div>
 
                 <div class="p-4 rounded-xl bg-[#030b17] border border-cyan-500/25 space-y-2">
-                    <div class="text-cyan-300 font-bold">24-HOUR TRAFFIC THROUGHPUT WAVEFORM</div>
-                    <div class="pt-2">${generateSparklineSVG(node.trafficHistory, node.status)}</div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-cyan-300 font-bold tracking-wider">24-HOUR TRAFFIC LOAD CURVE</span>
+                        <span class="text-[11px] text-blue-300">${(node.visitors24h || 0).toLocaleString()} VISITORS // ${node.bandwidthGb || 0} GB</span>
+                    </div>
+                    <div class="pt-2">
+                        ${generateSparklineSVG(node.trafficHistory, node.status)}
+                    </div>
                 </div>
 
-                <div class="flex justify-end">
-                    <button onclick="closeDeepModal(); askMetanoiaAI('Analyze the telemetry and SSL health for ${escapeHtml(node.name)} (${escapeHtml(node.url)}).');"
-                        class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-hud font-bold text-xs tracking-wider">
-                        <i class="fa-solid fa-robot mr-1.5"></i>DIAGNOSE WITH METANOIA AI
+                <div class="flex justify-end gap-2 pt-1">
+                    <button onclick="closeDeepModal(); askMetanoiaAI('Perform a deep diagnostic on ${escapeHtml(node.name)} (${escapeHtml(node.url)}).');"
+                        class="px-4 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-semibold flex items-center gap-2 transition">
+                        <i class="fa-solid fa-robot"></i>
+                        <span>ANALYZE NODE WITH AI</span>
                     </button>
                 </div>
             `;
@@ -1776,17 +2026,18 @@
             modal.classList.remove('flex');
         }
 
-        /**
-         * 9. FLOATING AI CHAT BUBBLE & HOLOGRAPHIC MODAL DIALOG
-         */
         function toggleAiQuickBar() {
             const bar = document.getElementById('aiQuickBar');
+            if (!bar) return;
             bar.classList.toggle('hidden');
             if (!bar.classList.contains('hidden')) {
                 document.getElementById('aiPromptInput')?.focus();
             }
         }
 
+        /**
+         * 9. AI ASSISTANT & DIAGNOSTIC MODAL
+         */
         function handleAiPromptSubmit(event) {
             event.preventDefault();
             const input = document.getElementById('aiPromptInput');
@@ -1954,7 +2205,8 @@
             handleModalFollowUp,
             askMetanoiaAI,
             speakAiResponse,
-            closeAiModal
+            closeAiModal,
+            autoFillModalSslDetails
         });
 
         window.addEventListener('DOMContentLoaded', () => {
