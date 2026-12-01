@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>METANOIA // Tactical Web Telemetry & JARVIS HUD</title>
     <meta name="theme-color" content="#030914">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2302060d'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%2300f0ff' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%2300f0ff'/%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Orbitron for JARVIS HUD headers, JetBrains Mono for telemetry data, Inter for crisp body text -->
@@ -1741,7 +1742,7 @@
             if (!isEffectivelyOffline()) {
                 try {
                     const apiKey = "";
-                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -1805,6 +1806,46 @@
         }
 
         /**
-         * 10. INITIALIZE HUD ON LOAD
+         * 10. INITIALIZE HUD ON LOAD & EXPOSE GLOBAL HANDLERS
          */
-// ... existing code ... -->
+        Object.assign(window, {
+            openDbVaultModal,
+            closeDbVaultModal,
+            requestDbAction,
+            cancelDbAction,
+            executeDbAction,
+            exportLocalStorageDB,
+            importLocalStorageDB,
+            toggleSimulatedOffline,
+            pingAllWebsites,
+            setFilter,
+            renderWebsites,
+            openAddModal,
+            openEditModal,
+            closeNodeFormModal,
+            saveWebsiteNode,
+            deleteWebsiteNode,
+            openDeepModal,
+            closeDeepModal,
+            toggleAiQuickBar,
+            handleAiPromptSubmit,
+            handleModalFollowUp,
+            askMetanoiaAI,
+            speakAiResponse,
+            closeAiModal
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateNetworkUI();
+            updateDbBadgeTelemetry();
+            renderDashboard();
+            pingAllWebsites();
+            setInterval(() => {
+                if (!isEffectivelyOffline()) {
+                    pingAllWebsites();
+                }
+            }, 60000);
+        });
+    </script>
+</body>
+</html>
